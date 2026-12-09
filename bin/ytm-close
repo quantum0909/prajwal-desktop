@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+APP_CLASS="com.github.th-ch.youtube-music"
+SPECIAL_WS="music"
+
+# 1. If the popup/special workspace is currently visible on screen, close it first
+SPECIAL_VISIBLE=$(hyprctl monitors -j 2>/dev/null | jq -r ".[] | .specialWorkspace.name // empty" | grep -w "special:$SPECIAL_WS" || true)
+if [ -n "$SPECIAL_VISIBLE" ]; then
+    hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$SPECIAL_WS\")" >/dev/null 2>&1 || true
+    sleep 0.1
+fi
+
+# 2. Tell MPRIS player to pause gracefully to avoid abrupt audio thread cutoff
+busctl --user call org.mpris.MediaPlayer2.youtube-music /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Pause >/dev/null 2>&1 || true
+busctl --user call org.mpris.MediaPlayer2.chromium.instance* /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Pause >/dev/null 2>&1 || true
+
+# 3. Gracefully terminate ONLY the top-level main youtube-music process(es) first;
+# killing GPU/network/zygote child processes simultaneously triggers Chromium FATAL SIGILL + coredump stalls.
+PIDS=$(pgrep -x "youtube-music" || true)
+if [ -n "$PIDS" ]; then
+    MAIN_PIDS=$(ps -o pid=,ppid= -p $(echo "$PIDS" | tr '\n' ',' | sed 's/,$//') 2>/dev/null | awk '
+        { pid[NR]=$1; ppid[NR]=$2; seen[$1]=1 }
+        END { for (i=1; i<=NR; i++) if (!seen[ppid[i]]) print pid[i] }
+    ' || true)
+    kill -15 ${MAIN_PIDS:-$PIDS} 2>/dev/null || true
+
+    # Wait up to 2 seconds for graceful exit
+    for _ in {1..20}; do
+        if ! pgrep -x "youtube-music" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.1
+    done
+
+    # If anything is still hanging, force kill
+    if pgrep -x "youtube-music" >/dev/null 2>&1; then
+        pkill -9 -x "youtube-music" 2>/dev/null || true
+    fi
+fi
+
+# 4. Clean up any stale singleton locks so next launch starts instantly
+rm -f "$HOME/.config/YouTube Music/Singleton"* 2>/dev/null || true
+
+exit 0

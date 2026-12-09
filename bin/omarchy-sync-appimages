@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+import os
+import sys
+import glob
+import re
+import shutil
+import tempfile
+import subprocess
+from pathlib import Path
+
+APPS_DIR = Path.home() / "apps"
+DOWNLOADS_DIR = Path.home() / "Downloads"
+DESKTOP_DIR = Path.home() / ".local" / "share" / "applications"
+ICONS_DIR = Path.home() / ".local" / "share" / "icons" / "appimages"
+
+def clean_slug(name: str) -> str:
+    slug = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', name.strip())
+    return slug.lower()
+
+def prettify_name(filename: str) -> str:
+    name = re.sub(r'\.(AppImage|appimage|Appimg|appimg)$', '', filename, flags=re.IGNORECASE)
+    name = re.sub(r'[-_](x86_64|amd64|aarch64|arm64|i386|i686).*$', '', name, flags=re.IGNORECASE)
+    name = re.sub(r'[-_]v?\d+(\.\d+)*.*$', '', name)
+    name = name.replace('-', ' ').replace('_', ' ').strip()
+    words = []
+    for w in name.split():
+        if w.isupper() and len(w) > 1:
+            words.append(w)
+        else:
+            words.append(w.capitalize())
+    return " ".join(words) if words else filename
+
+def extract_metadata(app_path: Path, slug: str):
+    pretty = prettify_name(app_path.name)
+    internal_name = ""
+    comment = f"{pretty} AppImage"
+    categories = "Utility;"
+    icon_path = ""
+    generic_name = ""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir)
+        try:
+            seven_z = shutil.which("7z") or "/home/ydoucare/.local/bin/7z"
+            has_7z = Path(seven_z).exists()
+
+            desktop_files = []
+            if has_7z:
+                subprocess.run(
+                    [seven_z, "e", "-y", str(app_path), "*.desktop", "-r"],
+                    cwd=tmpdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5
+                )
+                desktop_files = list(tmp_path.glob("*.desktop"))
+
+            if not desktop_files:
+                subprocess.run(
+                    [str(app_path), "--appimage-extract", "usr/share/applications/*.desktop"],
+                    cwd=tmpdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5
+                )
+                desktop_files = list(tmp_path.glob("**/*.desktop"))
+            
+            if not desktop_files:
+                subprocess.run(
+                    [str(app_path), "--appimage-extract", "*.desktop"],
+                    cwd=tmpdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5
+                )
+                desktop_files = list(tmp_path.glob("**/*.desktop"))
+
+            raw_icon_name = ""
+            if desktop_files:
+                content = desktop_files[0].read_text(errors="ignore")
+                for line in content.splitlines():
+                    if line.startswith("Name=") and not internal_name:
+                        val = line.split("=", 1)[1].strip()
+                        if val:
+                            internal_name = val
+                    elif line.startswith("GenericName="):
+                        generic_name = line.split("=", 1)[1].strip()
+                    elif line.startswith("Comment="):
+                        comment = line.split("=", 1)[1].strip()
+                    elif line.startswith("Categories="):
+                        categories = line.split("=", 1)[1].strip()
+                        if not categories.endswith(";"):
+                            categories += ";"
+                    elif line.startswith("Icon="):
+                        raw_icon_name = line.split("=", 1)[1].strip()
+
+            if has_7z and raw_icon_name:
+                subprocess.run(
+                    [seven_z, "e", "-y", str(app_path), f"{raw_icon_name}.*", ".DirIcon", "*.svg", "*.png", "-r"],
+                    cwd=tmpdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5
+                )
+                cand_icons = list(tmp_path.glob(f"{raw_icon_name}.*"))
+                if not cand_icons:
+                    cand_icons = [f for f in tmp_path.glob("*.*") if f.suffix.lower() in [".svg", ".png"] and f.stem != "icon"]
+                if cand_icons:
+                    best_icon = sorted(cand_icons, key=lambda f: (0 if f.suffix.lower() == ".svg" else 1, -f.stat().st_size))[0]
+                    dest_icon = ICONS_DIR / f"{slug}{best_icon.suffix.lower()}"
+                    shutil.copy2(best_icon, dest_icon)
+                    icon_path = str(dest_icon)
+
+            if not icon_path:
+                subprocess.run(
+                    [str(app_path), "--appimage-extract", ".DirIcon"],
+                    cwd=tmpdir,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5
+                )
+                
+                dir_icon = tmp_path / "squashfs-root" / ".DirIcon"
+                if dir_icon.exists():
+                    target_icon = dir_icon.resolve() if dir_icon.is_symlink() else dir_icon
+                    if not target_icon.exists() and dir_icon.is_symlink():
+                        link_target = os.readlink(str(dir_icon))
+                        subprocess.run(
+                            [str(app_path), "--appimage-extract", link_target],
+                            cwd=tmpdir,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=5
+                        )
+                        target_icon = tmp_path / "squashfs-root" / link_target
+
+                    if target_icon.exists():
+                        suffix = target_icon.suffix if target_icon.suffix in [".svg", ".png"] else ".png"
+                        dest_icon = ICONS_DIR / f"{slug}{suffix}"
+                        shutil.copy2(target_icon, dest_icon)
+                        icon_path = str(dest_icon)
+
+            if not icon_path and raw_icon_name:
+                for ext in [".svg", ".png"]:
+                    subprocess.run(
+                        [str(app_path), "--appimage-extract", f"{raw_icon_name}{ext}"],
+                        cwd=tmpdir,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=5
+                    )
+                    cand = tmp_path / "squashfs-root" / f"{raw_icon_name}{ext}"
+                    if cand.exists():
+                        dest_icon = ICONS_DIR / f"{slug}{ext}"
+                        shutil.copy2(cand, dest_icon)
+                        icon_path = str(dest_icon)
+                        break
+
+        except Exception:
+            pass
+
+    if not icon_path:
+        icon_path = "application-x-executable"
+
+    if pretty and internal_name:
+        if pretty.lower() not in internal_name.lower():
+            final_name = f"{pretty} ({internal_name})"
+        else:
+            final_name = internal_name
+    elif internal_name:
+        final_name = internal_name
+    else:
+        final_name = pretty or app_path.name
+
+    keywords = f"{pretty};{internal_name};appimage;apps;"
+
+    return final_name, generic_name, comment, categories, icon_path, keywords
+
+def sync_apps(notify: bool = True):
+    APPS_DIR.mkdir(parents=True, exist_ok=True)
+    DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
+
+    app_extensions = ("*.AppImage", "*.appimage", "*.Appimg", "*.appimg")
+
+    # 1. Automatically move any AppImage files from ~/Downloads to ~/apps
+    moved_count = 0
+    if DOWNLOADS_DIR.exists():
+        for ext in app_extensions:
+            for dl_file in list(DOWNLOADS_DIR.glob(ext)):
+                if dl_file.is_file() and not dl_file.name.endswith(('.crdownload', '.part', '.tmp')):
+                    dest_file = APPS_DIR / dl_file.name
+                    try:
+                        shutil.move(str(dl_file), str(dest_file))
+                        moved_count += 1
+                    except Exception:
+                        pass
+
+    # Find all AppImage files in ~/apps
+    app_files = []
+    for ext in app_extensions:
+        app_files.extend(APPS_DIR.glob(ext))
+
+    processed_slugs = set()
+    count = 0
+
+    for app_path in app_files:
+        if not app_path.is_file():
+            continue
+
+        # Ensure executable
+        try:
+            current_mode = app_path.stat().st_mode
+            app_path.chmod(current_mode | 0o755)
+        except Exception:
+            pass
+
+        slug = clean_slug(app_path.stem)
+        processed_slugs.add(slug)
+        desktop_file = DESKTOP_DIR / f"appimage-{slug}.desktop"
+
+        name, generic_name, comment, categories, icon_path, keywords = extract_metadata(app_path, slug)
+
+        # Check if PhotoGIMP customization is applied
+        if "gimp" in slug:
+            photogimp_icon = ICONS_DIR / "photogimp.png"
+            photogimp_splash = Path.home() / ".config" / "GIMP" / "3.2" / "splashes" / "splash-screen-2025-v2.png"
+            if photogimp_icon.exists() and photogimp_splash.exists():
+                name = "PhotoGIMP"
+                generic_name = "Image Editor (Photoshop Layout)"
+                comment = "PhotoGIMP - A Photoshop-like experience for GIMP"
+                icon_path = str(photogimp_icon)
+                keywords = "PhotoGIMP;GIMP;gimp;photoshop;editor;image;design;"
+
+        generic_line = f"GenericName={generic_name}\n" if generic_name else ""
+        desktop_content = f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name={name}
+{generic_line}Comment={comment}
+Exec="{app_path.resolve()}" %U
+Icon={icon_path}
+Terminal=false
+Categories={categories}
+Keywords={keywords}
+StartupNotify=true
+X-AppImage-Source={app_path.resolve()}
+"""
+        if not desktop_file.exists() or desktop_file.read_text(encoding="utf-8") != desktop_content:
+            desktop_file.write_text(desktop_content, encoding="utf-8")
+            desktop_file.chmod(0o755)
+        count += 1
+
+    # Cleanup removed AppImages
+    for existing_desktop in DESKTOP_DIR.glob("appimage-*.desktop"):
+        content = existing_desktop.read_text(errors="ignore")
+        source_line = next((l for l in content.splitlines() if l.startswith("X-AppImage-Source=")), None)
+        if source_line:
+            src_path = Path(source_line.split("=", 1)[1].strip())
+            if not src_path.exists():
+                existing_desktop.unlink(missing_ok=True)
+
+    # Update desktop database
+    subprocess.run(["update-desktop-database", str(DESKTOP_DIR)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Touch DESKTOP_DIR so directory watchers detect changes
+    os.utime(str(DESKTOP_DIR), None)
+
+    if notify:
+        if moved_count > 0:
+            msg = f"Moved {moved_count} app{'s' if moved_count != 1 else ''} from Downloads.\nInstalled {count} in ~/apps"
+        else:
+            msg = f"Found {count} AppImage{'s' if count != 1 else ''} in ~/apps"
+        subprocess.run(
+            ["notify-send", "-a", "Omarchy", "-i", "application-x-executable", "Apps Refreshed", msg],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+if __name__ == "__main__":
+    notify_flag = "--quiet" not in sys.argv and "-q" not in sys.argv
+    sync_apps(notify=notify_flag)

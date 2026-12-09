@@ -1,0 +1,33 @@
+#!/bin/bash
+
+# Check if fonthelper service or process is running
+if pgrep -x fonthelper > /dev/null; then
+    notify-send -i font-x-generic "Figma Font Helper" "Font Helper is already running on port 18412.\nOpening Figma..."
+    xdg-open "https://www.figma.com" >/dev/null 2>&1 &
+    exit 0
+fi
+
+# If systemd service exists, attempt to start it
+if systemctl is-active --quiet fonthelper.service; then
+    notify-send -i font-x-generic "Figma Font Helper" "Service is already active."
+    xdg-open "https://www.figma.com" >/dev/null 2>&1 &
+    exit 0
+fi
+
+# If installed in /opt/FontHelper/fonthelper
+if [ -f /opt/FontHelper/fonthelper ]; then
+    # Try starting system service via systemctl or pkexec
+    if systemctl start fonthelper.service 2>/dev/null; then
+        notify-send -i font-x-generic "Figma Font Helper" "Figma Font Helper started successfully!"
+        xdg-open "https://www.figma.com" >/dev/null 2>&1 &
+        exit 0
+    else
+        pkexec systemctl start fonthelper.service && \
+        notify-send -i font-x-generic "Figma Font Helper" "Figma Font Helper started successfully!" && \
+        xdg-open "https://www.figma.com" >/dev/null 2>&1 &
+        exit 0
+    fi
+fi
+
+# If not installed yet to /opt, inform user and open installer or folder
+notify-send -u critical -i dialog-warning "Figma Font Helper" "Figma Font Helper is not installed as a service yet.\nPlease run: sudo ./install.sh in 'Downloads/figma font'"

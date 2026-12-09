@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ACTION="${1:-toggle}"
+
+WINDOW_ADDR=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class == "org.omarchy.btop") | .address' | head -n1 || true)
+
+case "$ACTION" in
+    close)
+        if [ -n "$WINDOW_ADDR" ]; then
+            hyprctl dispatch "hl.dsp.window.close({ window = \"address:$WINDOW_ADDR\" })" >/dev/null 2>&1 || true
+        fi
+        ;;
+    open)
+        if [ -n "$WINDOW_ADDR" ]; then
+            hyprctl dispatch "hl.dsp.focus({ window = \"address:$WINDOW_ADDR\" })" >/dev/null 2>&1 || true
+        else
+            exec omarchy-launch-or-focus-tui btop
+        fi
+        ;;
+    toggle|*)
+        if [ -n "$WINDOW_ADDR" ]; then
+            hyprctl dispatch "hl.dsp.window.close({ window = \"address:$WINDOW_ADDR\" })" >/dev/null 2>&1 || true
+        else
+            exec omarchy-launch-or-focus-tui btop
+        fi
+        ;;
+esac

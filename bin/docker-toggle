@@ -1,0 +1,73 @@
+#!/bin/bash
+# /home/ydoucare/.local/bin/docker-toggle
+# Controls pausing/resuming or stopping/starting docker containers
+
+cmd="${1:-toggle-pause}"
+
+case "$cmd" in
+  toggle-pause)
+    paused=$(docker ps -q --filter "status=paused" 2>/dev/null)
+    if [ -n "$paused" ]; then
+      echo "$paused" | xargs docker unpause >/dev/null 2>&1
+      count=$(echo "$paused" | wc -w)
+      notify-send -a "Docker" -i docker "Docker Resumed" "Unpaused $count container(s)"
+      exit 0
+    fi
+
+    running=$(docker ps -q --filter "status=running" 2>/dev/null)
+    if [ -n "$running" ]; then
+      echo "$running" | xargs docker pause >/dev/null 2>&1
+      count=$(echo "$running" | wc -w)
+      notify-send -a "Docker" -i docker "Docker Paused" "Paused $count container(s)"
+      exit 0
+    fi
+
+    exited=$(docker ps -a -q --filter "status=exited" 2>/dev/null)
+    if [ -n "$exited" ]; then
+      count=$(echo "$exited" | wc -w)
+      notify-send -a "Docker" -i docker "Docker" "All containers are stopped ($count). Right-click to start them."
+    else
+      notify-send -a "Docker" -i docker "Docker" "No containers exist"
+    fi
+    ;;
+
+  toggle-stop)
+    running=$(docker ps -q 2>/dev/null)
+    if [ -n "$running" ]; then
+      echo "$running" | xargs docker stop >/dev/null 2>&1
+      count=$(echo "$running" | wc -w)
+      notify-send -a "Docker" -i docker "Docker Stopped" "Stopped $count container(s)"
+    else
+      exited=$(docker ps -a -q --filter "status=exited" 2>/dev/null)
+      if [ -n "$exited" ]; then
+        echo "$exited" | xargs docker start >/dev/null 2>&1
+        count=$(echo "$exited" | wc -w)
+        notify-send -a "Docker" -i docker "Docker Started" "Started $count container(s)"
+      else
+        notify-send -a "Docker" -i docker "Docker" "No containers to start"
+      fi
+    fi
+    ;;
+
+  status)
+    # Never poke /run/docker.sock while dockerd is stopped, or docker.socket
+    # will wake up dockerd + containerd every 5s even with 0 active containers.
+    if ! systemctl is-active --quiet docker 2>/dev/null; then
+      echo "STOPPED:0"
+      exit 0
+    fi
+    paused_count=$(docker ps -q --filter "status=paused" 2>/dev/null | wc -l)
+    running_count=$(docker ps -q --filter "status=running" 2>/dev/null | wc -l)
+    exited_count=$(docker ps -a -q --filter "status=exited" 2>/dev/null | wc -l)
+
+    if [ "$paused_count" -gt 0 ]; then
+      echo "PAUSED:$paused_count"
+    elif [ "$running_count" -gt 0 ]; then
+      echo "RUNNING:$running_count"
+    elif [ "$exited_count" -gt 0 ]; then
+      echo "STOPPED:$exited_count"
+    else
+      echo "EMPTY:0"
+    fi
+    ;;
+esac

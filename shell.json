@@ -1,0 +1,142 @@
+{
+  "bar": {
+    "background": "glassy",
+    "id": "ydoucare.bar",
+    "layout": {
+      "center": [
+        {
+          "format": "dddd HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "centerBegin": [
+        {
+          "id": "ydoucare.sys-usage"
+        },
+        {
+          "id": "ydoucare.bg-reaper"
+        },
+        {
+          "id": "ydoucare.youtube-toggle"
+        },
+        {
+          "id": "ydoucare.ytmusic-toggle"
+        },
+        {
+          "id": "ydoucare.orca-chat"
+        }
+      ],
+      "centerEnd": [
+        {
+          "id": "ydoucare.screen-off"
+        },
+        {
+          "id": "omarchy.weather"
+        },
+        {
+          "cities": [
+            {
+              "name": "Kolkata",
+              "zone": "Asia/Kolkata"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            },
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            },
+            {
+              "name": "London",
+              "zone": "Europe/London"
+            }
+          ],
+          "id": "omarchy.elsewhen"
+        },
+        {
+          "id": "omarchy.system-update"
+        },
+        {
+          "alwaysShow": false,
+          "id": "omarchy.indicators"
+        },
+        {
+          "id": "ydoucare.vtu-sync"
+        }
+      ],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "omarchy.workspaces"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "ydoucare.apps-refresh"
+        },
+        {
+          "id": "ydoucare.mathfix"
+        },
+        {
+          "id": "ydoucare.docker-toggle"
+        },
+        {
+          "id": "ydoucare.wallpaper-control"
+        },
+        {
+          "agyPath": "__HOME__/.local/bin/agy",
+          "alertThresholdPct": 10,
+          "barMetric": "gemini",
+          "id": "asdfsnlr.omantigravity"
+        },
+        {
+          "id": "omarchy.bluetooth"
+        },
+        {
+          "id": "ydoucare.net-speed"
+        },
+        {
+          "id": "omarchy.network"
+        },
+        {
+          "id": "ydoucare.audio"
+        },
+        {
+          "id": "ydoucare.audio-switch"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.power"
+        }
+      ],
+      "tray": []
+    },
+    "position": "bottom"
+  },
+  "dock": {
+    "visibility": "off"
+  },
+  "idle": {
+    "lock": 300,
+    "screensaver": 150
+  },
+  "plugins": [],
+  "version": 1
+}

@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+case "${1:-}" in
+  --wake|wake|on)
+    hyprctl eval 'if omarchy_screen_off_wake then omarchy_screen_off_wake() end' >/dev/null 2>&1 || true
+    omarchy-brightness-display on >/dev/null 2>&1 || true
+    exit 0
+    ;;
+  *)
+    # 0.35s delay allows physical key release or mouse click release before turning off
+    sleep 0.35
+    hyprctl eval 'if omarchy_screen_off_activate then omarchy_screen_off_activate() else hl.dispatch(hl.dsp.dpms({ action = "disable" })) end' >/dev/null 2>&1
+    ;;
+esac

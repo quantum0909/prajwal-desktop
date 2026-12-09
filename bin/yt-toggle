@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+APP_PATTERN="agimnkijcaahngcdmfeangaknmldooml"
+
+# 1. Check if a YouTube window already exists in Hyprland
+WINDOW_INFO=$(hyprctl clients -j 2>/dev/null | jq -r --arg p "$APP_PATTERN" '.[] | select((.class | test($p)) or (.initialTitle == "YouTube")) | "\(.address) \(.workspace.id)"' | head -n1 || true)
+
+if [ -n "$WINDOW_INFO" ]; then
+    ADDR=$(echo "$WINDOW_INFO" | cut -d' ' -f1)
+    WS=$(echo "$WINDOW_INFO" | cut -d' ' -f2)
+
+    # Focus the existing window
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$ADDR\" })" >/dev/null 2>&1 || true
+
+    # If trapped in a special/hidden workspace (negative ID), move to the active regular workspace
+    if [[ "$WS" =~ ^- ]]; then
+        CUR_WS=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .activeWorkspace.id' || true)
+        if [ -n "$CUR_WS" ] && [ "$CUR_WS" != "null" ]; then
+            hyprctl dispatch "hl.dsp.window.move({ workspace = \"$CUR_WS\" })" >/dev/null 2>&1 || true
+        fi
+    fi
+    exit 0
+fi
+
+# 2. If NO window exists, ensure no orphaned headless background msedge process is blocking launch
+HAS_EDGE_WINDOW=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.class | test("msedge"; "i")) | .pid' 2>/dev/null || true)
+if [ -z "$HAS_EDGE_WINDOW" ]; then
+    pkill -9 -x msedge 2>/dev/null || true
+fi
+
+# 3. Launch YouTube cleanly in Wayland user session via uwsm-app
+exec setsid uwsm-app -- /opt/microsoft/msedge/microsoft-edge "--profile-directory=Profile 1" --app-id=agimnkijcaahngcdmfeangaknmldooml "--app-url=https://www.youtube.com/?feature=ytca"

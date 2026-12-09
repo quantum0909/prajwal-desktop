@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+r"""
+Obsidian Math Delimiter & Syntax Fixer
+- Converts \[ ... \] -> $$ ... $$ and \( ... \) -> $ ... $
+- Fixes malformed array/table rows, stray backslashes, and spacing
+- Safely ignores code blocks, inline code, and clean math.
+"""
+import sys
+import os
+import re
+import subprocess
+from pathlib import Path
+
+# Default vaults to check if none specified on command line
+DEFAULT_VAULTS = [
+    Path.home() / "vtu",
+    Path.home() / "the thing" / "ObsidianVault"
+]
+
+PATTERN = re.compile(
+    r'(?P<code_fence>(?P<fence>`{3,}|~{3,})[\s\S]*?(?P=fence))'
+    r'|(?P<inline_code>`+[^`\r\n]+?`+)'
+    r'|(?P<existing_block_math>\$\$[\s\S]*?\$\$)'
+    r'|(?P<existing_inline_math>\$(?:\\\$|[^\$\r\n])+?\$)'
+    r'|(?P<target_block>\\\[[\s\S]*?\\\])'
+    r'|(?P<target_inline>\\\([\s\S]*?\\\))',
+    re.DOTALL
+)
+
+def fix_math_block_content(inner: str) -> str:
+    """Repairs common LaTeX syntax errors inside math blocks (such as KaTeX array delimiter issues)."""
+    # 1. Fix malformed begin/end tags like "\ begin{" or "\ end{"
+    inner = re.sub(r"(?<!\\)\\\s+begin\{", r"\\begin{", inner)
+    inner = re.sub(r"(?<!\\)\\\s+end\{", r"\\end{", inner)
+
+    # 2. Fix array, matrix, and tabular environments
+    def fix_array(match):
+        arr = match.group(0)
+        # Trailing single backslash after \end{array}\
+        arr = re.sub(r"\\end\{array\}\s*(?<!\\)\\(?!\\)", r"\\end{array}", arr)
+        
+        # Double separated backslashes meant for blank lines: e.g. " \ \ \textbf{" -> " \\ \n\\ \n\textbf{"
+        arr = re.sub(r"(?<!\\)\\\s+(?<!\\)\\\s+(?=\\textbf|\\mathbf)", r"\\\\\n\\\\\n", arr)
+        # Row break before \hline: " \ \hline" -> " \\ \n\hline"
+        arr = re.sub(r"(?<!\\)\\\s*(?=\\hline)", r"\\\\\n", arr)
+        # Row break before bold/text/phantom: " \ \mathbf" -> " \\ \n\mathbf"
+        arr = re.sub(r"(?<!\\)\\\s*(?=\\mathbf|\\textbf|\\phantom|\\text\{For)", r"\\\\\n", arr)
+        # Row break before equations: m\ddot, \zeta, x(t), etc.
+        arr = re.sub(r"(?<!\\)\\\s*(?=m\\ddot|\\zeta|x\(t\)|\\frac\{1\}\{k|k_\{|\\omega_n|f_n|X\s*=|\\phi\s*=|TR\s*=)", r"\\\\\n", arr)
+        return arr
+
+    inner = re.sub(r"\\begin\{array\}.*?\\end\{array\}\\?", fix_array, inner, flags=re.DOTALL)
+    return inner
+
+def fix_math(content: str) -> str:
+    pieces = []
+    last_end = 0
+
+    for m in PATTERN.finditer(content):
+        prefix = content[last_end:m.start()]
+
+        if pieces and pieces[-1].endswith("\n\n"):
+            prefix = prefix.lstrip("\r\n")
+        elif pieces and pieces[-1].endswith("\n") and prefix.startswith("\n"):
+            prefix = prefix.lstrip("\r\n")
+
+        if m.group('code_fence') or m.group('inline_code') or m.group('existing_inline_math'):
+            pieces.append(prefix)
+            pieces.append(m.group(0))
+        elif m.group('existing_block_math'):
+            curr = prefix
+            # Clean stray single backslash on its own line right before $$
+            curr = re.sub(r"(?:^|\n)\\\s*(?=\n*$)", "", curr)
+            inner = m.group('existing_block_math')[2:-2]
+            fixed_inner = fix_math_block_content(inner)
+            pieces.append(curr)
+            pieces.append(f"$${fixed_inner}$$")
+        elif m.group('target_block'):
+            inner = m.group('target_block')[2:-2].strip()
+            inner = fix_math_block_content(inner)
+            curr = prefix.rstrip(" \t")
+            curr = re.sub(r"(?:^|\n)\\\s*(?=\n*$)", "", curr)
+            if not pieces and not curr:
+                before = ""
+            elif curr.endswith("\n\n") or (pieces and not curr and pieces[-1].endswith("\n\n")):
+                before = ""
+            elif curr.endswith("\n") or (pieces and not curr and pieces[-1].endswith("\n")):
+                before = "\n"
+            else:
+                before = "\n\n"
+
+            pieces.append(curr)
+            pieces.append(f"{before}$$\n{inner}\n$$\n\n")
+        elif m.group('target_inline'):
+            inner = m.group('target_inline')[2:-2].strip()
+            pieces.append(prefix)
+            pieces.append(f"${inner}$")
+
+        last_end = m.end()
+
+    suffix = content[last_end:]
+    if pieces and pieces[-1].endswith("\n\n"):
+        suffix = suffix.lstrip("\r\n")
+    pieces.append(suffix)
+
+    return "".join(pieces)
+
+def send_notification(summary: str, body: str, icon: str = "accessories-calculator"):
+    try:
+        subprocess.run(
+            ["notify-send", "-a", "Obsidian MathFix", "-i", icon, summary, body],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
+
+def is_valid_md_file(f: Path) -> bool:
+    """Strictly checks if file exists, is a regular file, and has .md extension."""
+    if not f.is_file() or f.suffix.lower() != ".md":
+        return False
+    # Never touch hidden files or directories (.obsidian, .trash, .git, etc.)
+    for part in f.parts:
+        if part.startswith(".") and part not in [".", ".."]:
+            return False
+    return True
+
+def process_target(target_path: Path) -> int:
+    files = []
+    if target_path.is_file():
+        if is_valid_md_file(target_path):
+            files = [target_path]
+    elif target_path.is_dir():
+        for f in target_path.rglob("*"):
+            if is_valid_md_file(f):
+                files.append(f)
+    else:
+        return 0
+
+    fixed_count = 0
+    for f in files:
+        try:
+            content = f.read_text(encoding="utf-8")
+            converted = fix_math(content)
+            if converted != content:
+                # Write safely
+                temp_file = f.with_suffix(".tmp.mathfix")
+                temp_file.write_text(converted, encoding="utf-8")
+                temp_file.replace(f)
+                print(f"Fixed: {f}")
+                fixed_count += 1
+        except Exception as e:
+            print(f"Error processing {f}: {e}")
+
+    return fixed_count
+
+def main():
+    targets = []
+    if len(sys.argv) > 1:
+        for arg in sys.argv[1:]:
+            p = Path(arg).expanduser().resolve()
+            if p.exists():
+                targets.append(p)
+    else:
+        for p in DEFAULT_VAULTS:
+            if p.exists():
+                targets.append(p)
+
+    if not targets:
+        print("No valid vaults or files found.")
+        send_notification("Obsidian MathFix", "No valid vault path found.", "dialog-error")
+        return
+
+    total_fixed = 0
+    for t in targets:
+        total_fixed += process_target(t)
+
+    if total_fixed > 0:
+        msg = f"Converted math in {total_fixed} note(s)."
+        print(msg)
+        send_notification("Obsidian MathFix", msg, "emblem-default")
+    else:
+        msg = "Vault is up to date (no changes needed)."
+        print(msg)
+        send_notification("Obsidian MathFix", msg, "accessories-calculator")
+
+if __name__ == "__main__":
+    main()
