@@ -1,0 +1,5 @@
+#!/bin/bash
+# High-priority throttling wrapper for omarchy-agent-usage-update
+# Enforces idle I/O and low CPU priority (nice + ionice) to prevent Btrfs/dmcrypt D-state freezes
+
+exec /usr/bin/nice -n 19 /usr/bin/ionice -c 3 /usr/share/omarchy/bin/omarchy-agent-usage-update "$@"

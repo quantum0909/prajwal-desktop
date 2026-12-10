@@ -1,0 +1,132 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "====================================================="
+echo "   Omarchy Bootloader & Dual-Boot Configuration       "
+echo "====================================================="
+
+if (( EUID != 0 )); then
+    echo "Elevating privileges with sudo..."
+    exec sudo "$0" "$@"
+fi
+
+ESP_DIR="/boot"
+LIMINE_CONF="$ESP_DIR/limine.conf"
+DEFAULT_LIMINE="/etc/default/limine"
+OMARCHY_DEFAULTS="/etc/limine-entry-tool.d/omarchy-defaults.conf"
+WIN_PARTUUID="6f045a29-011c-4761-8a10-2c1d7db1326f"
+
+echo ""
+echo "==> [1/6] Backing up configuration files..."
+TIMESTAMP=$(date +%s)
+cp -v "$LIMINE_CONF" "${LIMINE_CONF}.bak.${TIMESTAMP}"
+cp -v "$DEFAULT_LIMINE" "${DEFAULT_LIMINE}.bak.${TIMESTAMP}"
+if [[ -f "$OMARCHY_DEFAULTS" ]]; then
+    cp -v "$OMARCHY_DEFAULTS" "${OMARCHY_DEFAULTS}.bak.${TIMESTAMP}"
+fi
+
+echo ""
+echo "==> [2/6] Configuring boot order (linux first, linux-omarchy second)..."
+if grep -q "^BOOT_ORDER=" "$DEFAULT_LIMINE"; then
+    sed -i 's|^BOOT_ORDER=.*|BOOT_ORDER="linux, linux-omarchy, linux-omarchy-*, *, *fallback, Snapshots"|' "$DEFAULT_LIMINE"
+else
+    echo 'BOOT_ORDER="linux, linux-omarchy, linux-omarchy-*, *, *fallback, Snapshots"' >> "$DEFAULT_LIMINE"
+fi
+
+if [[ -f "$OMARCHY_DEFAULTS" ]]; then
+    if grep -q "^BOOT_ORDER=" "$OMARCHY_DEFAULTS"; then
+        sed -i 's|^BOOT_ORDER=.*|BOOT_ORDER="linux-t2, linux, linux-omarchy, linux-omarchy-*, *, *fallback, Snapshots"|' "$OMARCHY_DEFAULTS"
+    fi
+fi
+echo "Boot order configured: linux -> linux-omarchy"
+
+echo ""
+echo "==> [3/6] Ensuring menu timeout is enabled (5 seconds)..."
+if grep -q "^timeout:" "$LIMINE_CONF"; then
+    sed -i 's|^timeout:.*|timeout: 5|' "$LIMINE_CONF"
+elif grep -q "^#timeout:" "$LIMINE_CONF"; then
+    sed -i 's|^#timeout:.*|timeout: 5|' "$LIMINE_CONF"
+else
+    sed -i '1i timeout: 5' "$LIMINE_CONF"
+fi
+
+if grep -q "^default_entry:" "$LIMINE_CONF"; then
+    sed -i 's|^default_entry:.*|default_entry: 1|' "$LIMINE_CONF"
+fi
+
+echo ""
+echo "==> [4/6] Copying Windows EFI files to /boot/EFI/Microsoft..."
+WIN_MOUNT="/run/media/ydoucare/34F2-0C38"
+NEED_UMOUNT=false
+
+if [[ ! -d "$WIN_MOUNT/EFI/Microsoft" ]]; then
+    mkdir -p /mnt/win_esp
+    mount /dev/sda1 /mnt/win_esp
+    WIN_MOUNT="/mnt/win_esp"
+    NEED_UMOUNT=true
+fi
+
+if [[ -d "$WIN_MOUNT/EFI/Microsoft" && ! -d "$ESP_DIR/EFI/Microsoft" ]]; then
+    mkdir -p "$ESP_DIR/EFI"
+    cp -r "$WIN_MOUNT/EFI/Microsoft" "$ESP_DIR/EFI/"
+    echo "Windows EFI files successfully copied to $ESP_DIR/EFI/Microsoft."
+else
+    echo "Windows EFI files present."
+fi
+
+if $NEED_UMOUNT; then
+    umount /mnt/win_esp
+    rmdir /mnt/win_esp
+fi
+
+add_or_update_windows_entry() {
+python3 -c "
+import re
+
+conf_path = '$LIMINE_CONF'
+with open(conf_path, 'r') as f:
+    content = f.read()
+
+pattern = re.compile(r'^/[^\n]*Windows Boot Manager[^\n]*\n(?:[ \t]+[^\n]*\n?)*', re.MULTILINE | re.IGNORECASE)
+content = pattern.sub('', content)
+content = re.sub(r'\n{3,}', '\n\n', content).rstrip() + '\n\n'
+
+win_entry = '''/Windows Boot Manager
+  comment: Windows Boot Manager on /dev/sda1
+  protocol: efi_chainload
+  image_path: guid($WIN_PARTUUID):/EFI/Microsoft/Boot/bootmgfw.efi
+
+'''
+content += win_entry
+
+with open(conf_path, 'w') as f:
+    f.write(content)
+"
+}
+
+echo ""
+echo "==> [5/6] Adding Windows Boot Manager entry..."
+add_or_update_windows_entry
+
+echo ""
+echo "==> [6/6] Updating Limine bootloader with limine-mkinitcpio..."
+limine-mkinitcpio
+
+# Ensure Windows entry persists after limine-mkinitcpio
+add_or_update_windows_entry
+
+if command -v limine-enroll-config &>/dev/null; then
+    limine-enroll-config || true
+fi
+
+echo ""
+echo "====================================================="
+echo "   New Bootloader Menu Hierarchy:                    "
+echo "====================================================="
+limine-entry-tool --tree || true
+echo "====================================================="
+echo ""
+echo "SUCCESS: The boot menu has been configured!"
+echo "1. Linux (top / default)"
+echo "2. Linux Omarchy (second)"
+echo "3. Windows Boot Manager (for dual booting)"

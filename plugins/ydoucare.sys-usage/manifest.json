@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.sys-usage",
+  "name": "System Usage",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Ultra-lightweight real-time CPU percentage and RAM usage widget written in C++",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "System Usage",
+    "description": "Real-time CPU and RAM monitor (c:XX r:X.XX)",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

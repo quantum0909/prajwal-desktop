@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# User-owned Omarchy default-agent entry for Antigravity CLI.
+set -euo pipefail
+
+if ! command -v agy >/dev/null 2>&1; then
+  echo "Antigravity CLI (agy) is not installed or is not on PATH." >&2
+  exit 1
+fi
+
+mkdir -p "$HOME/.config/omarchy/defaults"
+printf '%s\n' antigravity >"$HOME/.config/omarchy/defaults/agent"
+exec omarchy-agent

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.docker-toggle",
+  "name": "Docker Toggle",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Taskbar widget to pause, unpause, and toggle Docker containers",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Docker Toggle",
+    "description": "Pause, unpause, and toggle Docker containers",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.orca-chat",
+  "name": "Orca Chat",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Status bar button to open the active OrcaSlicer diagnostic chat when OrcaSlicer is running",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Orca Chat",
+    "description": "Trigger diagnostic chat when OrcaSlicer runs",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

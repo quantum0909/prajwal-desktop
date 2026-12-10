@@ -1,0 +1,8 @@
+#!/bin/bash
+# Default Microsoft Edge launcher: forces Qwerty (Default) profile unless another --profile-directory is passed
+for arg in "$@"; do
+  if [[ "$arg" == --profile-directory* ]]; then
+    exec /usr/bin/microsoft-edge-stable "$@"
+  fi
+done
+exec /usr/bin/microsoft-edge-stable --profile-directory=Default "$@"

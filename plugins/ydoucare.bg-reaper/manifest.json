@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.bg-reaper",
+  "name": "BG Process Reaper",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Hover to view background process uptimes & RAM; click for checklist selection, select-all, and logged termination",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "BG Process Reaper",
+    "description": "Inspect long-running background hogs with hover uptime, multi-select checklist, and logged killing",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

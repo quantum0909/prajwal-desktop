@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.ytmusic-toggle",
+  "name": "YouTube Music Toggle",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Clickable status bar icon to toggle YouTube Music popup widget",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "YouTube Music",
+    "description": "Toggle YouTube Music popup widget",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

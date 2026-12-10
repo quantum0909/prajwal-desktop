@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.wallpaper-control",
+  "name": "Wallpaper Control",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Control wallpaper cycling, fade transition, and timers",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Wallpaper Control",
+    "description": "Cycle wallpapers with smooth fade transitions and timing controls",
+    "category": "Theme",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+MATCH_PATTERN=""
+ARGS=()
+HAS_PROFILE=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --match=*)
+      MATCH_PATTERN="${arg#--match=}"
+      MATCH_PATTERN="${MATCH_PATTERN//\"/}"
+      ;;
+    --profile-directory*)
+      HAS_PROFILE=1
+      ARGS+=("$arg")
+      ;;
+    *)
+      ARGS+=("$arg")
+      ;;
+  esac
+done
+
+# 1. Instant focus if this web app window is already open (<10ms)
+if [[ -n "$MATCH_PATTERN" ]]; then
+  ADDR=$(hyprctl clients -j 2>/dev/null | jq -r --arg p "$MATCH_PATTERN" '
+    .[] | select(
+      ((.class | test("^(chrome-|crx__|msedge-)"; "i")) or (.initialClass | test("^(chrome-|crx__|msedge-)"; "i")))
+      and (
+        (.class | test($p; "i")) or
+        (.initialClass | test($p; "i")) or
+        (.initialTitle | test($p; "i")) or
+        (.title | test($p; "i"))
+      )
+    ) | .address' | head -n1 || true)
+  if [[ -n "$ADDR" ]]; then
+    exec hyprctl dispatch "hl.dsp.focus({ window = \"address:$ADDR\" })" >/dev/null 2>&1
+  fi
+fi
+
+# Default web apps to Prajwal (Profile 1) unless an explicit --profile-directory is passed
+if (( HAS_PROFILE == 0 )); then
+  ARGS=("--profile-directory=Profile 1" "${ARGS[@]}")
+fi
+
+# 2. If Edge is already running, hand off directly via /usr/bin/microsoft-edge-stable
+# (Edge handles --app-id/--app/--profile-directory reliably itself, whereas raw SingletonSocket drops --app-id).
+SOCKET="${XDG_CONFIG_HOME:-$HOME/.config}/microsoft-edge/SingletonSocket"
+if [[ -S "$SOCKET" && -O "$SOCKET" ]]; then
+  exec /usr/bin/microsoft-edge-stable "${ARGS[@]}" >/dev/null 2>&1
+fi
+
+# 3. Cold start inside graphical slice using full VA-API & tmpfs cache flags
+exec setsid uwsm-app -- /usr/bin/microsoft-edge-stable "${ARGS[@]}"

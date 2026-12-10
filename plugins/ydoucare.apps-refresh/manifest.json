@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.apps-refresh",
+  "name": "Refresh Apps",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Move AppImages from Downloads to ~/apps and update the Apps menu",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Refresh Apps",
+    "description": "Move from Downloads, sync ~/apps, and refresh Apps menu",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

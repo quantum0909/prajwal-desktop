@@ -1,0 +1,97 @@
+#!/bin/bash
+# Regenerate the ydoucare Plymouth/SDDM unlock images from screensaver.txt
+
+set -euo pipefail
+
+SCREENSAVER_FILE="$HOME/.config/omarchy/branding/screensaver.txt"
+THEME_DIR="$HOME/.config/omarchy/themes/ydoucare"
+UNLOCK_PNG="$THEME_DIR/unlock.png"
+PREVIEW_PNG="$THEME_DIR/preview-unlock.png"
+
+mkdir -p "$THEME_DIR"
+
+# Generate 800x188 unlock.png
+python3 -c "
+import cairo
+
+with open('$SCREENSAVER_FILE') as f:
+    lines = [line.rstrip('\r\n') for line in f if line.strip()]
+
+width, height = 800, 188
+surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+ctx = cairo.Context(surface)
+
+# Gruvbox accent #7daea3
+r, g, b = 125/255, 174/255, 163/255
+ctx.set_source_rgba(r, g, b, 1.0)
+
+char_w = 8
+char_h = 18
+half_h = 9
+max_len = max(len(l) for l in lines)
+margin_x = (width - max_len * char_w) // 2
+margin_y = (height - len(lines) * char_h) // 2
+
+for row_idx, line in enumerate(lines):
+    y = margin_y + row_idx * char_h
+    for col_idx, ch in enumerate(line):
+        x = margin_x + col_idx * char_w
+        if ch == '█':
+            ctx.rectangle(x, y, char_w, char_h)
+            ctx.fill()
+        elif ch == '▀':
+            ctx.rectangle(x, y, char_w, half_h)
+            ctx.fill()
+        elif ch == '▄':
+            ctx.rectangle(x, y + half_h, char_w, half_h)
+            ctx.fill()
+
+surface.write_to_png('$UNLOCK_PNG')
+"
+
+# Generate 1920x1080 preview-unlock.png
+staging_dir=$(mktemp -d)
+trap 'rm -rf "$staging_dir"' EXIT
+
+find "$OMARCHY_PATH/default/plymouth" -maxdepth 1 -type f -exec cp -t "$staging_dir/" {} +
+cp "$UNLOCK_PNG" "$staging_dir/logo.png"
+
+text_hex="d4be98"
+bg_hex="282828"
+
+for asset in bullet.png entry.png lock.png; do
+  magick "$staging_dir/$asset" -channel RGB +level-colors "#$text_hex","#$text_hex" "$staging_dir/$asset"
+done
+
+canvas_w=1920
+canvas_h=1080
+
+logo_w=$(magick identify -format "%w" "$staging_dir/logo.png")
+logo_h=$(magick identify -format "%h" "$staging_dir/logo.png")
+entry_w=$(magick identify -format "%w" "$staging_dir/entry.png")
+entry_h=$(magick identify -format "%h" "$staging_dir/entry.png")
+lock_h=$(awk "BEGIN{print int($entry_h * 0.8)}")
+lock_w=$(awk "BEGIN{print int(84 * $lock_h / 96)}")
+
+logo_x=$(( (canvas_w - logo_w) / 2 ))
+logo_y=$(( (canvas_h - logo_h) / 2 ))
+entry_x=$(( (canvas_w - entry_w) / 2 ))
+entry_y=$(( logo_y + logo_h + 40 ))
+lock_x=$(( entry_x - lock_w - 15 ))
+lock_y=$(( entry_y + entry_h/2 - lock_h/2 ))
+bullet_y=$(( entry_y + entry_h/2 - 4 ))
+
+bullet_args=()
+for i in 0 1 2 3; do
+  bx=$(( entry_x + 20 + i * 12 ))
+  bullet_args+=( "(" "$staging_dir/bullet.png" -resize 7x7 ")" -geometry +${bx}+${bullet_y} -composite )
+done
+
+magick -size ${canvas_w}x${canvas_h} "xc:#$bg_hex" \
+  "$staging_dir/logo.png" -geometry +${logo_x}+${logo_y} -composite \
+  "$staging_dir/entry.png" -geometry +${entry_x}+${entry_y} -composite \
+  \( "$staging_dir/lock.png" -resize ${lock_w}x${lock_h} \) -geometry +${lock_x}+${lock_y} -composite \
+  "${bullet_args[@]}" \
+  "$PREVIEW_PNG"
+
+echo "Updated ydoucare unlock images successfully!"

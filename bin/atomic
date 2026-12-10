@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+if [ -f "__HOME__/ATOMIC/.venv/bin/atomic" ]; then
+    exec "__HOME__/ATOMIC/.venv/bin/atomic" "$@"
+elif [ -f "$HOME/atomic/.venv/bin/atomic" ]; then
+    exec "$HOME/atomic/.venv/bin/atomic" "$@"
+else
+    exec python3 -m atomic.cli.main "$@"
+fi

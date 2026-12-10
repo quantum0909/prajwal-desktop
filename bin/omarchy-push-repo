@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+QUEUE_FILE="$HOME/.config/omarchy/push-queue.json"
+ACTION="${1:-}"
+TARGET_PATH="${2:-}"
+PUSH_CMD="${3:-git push}"
+
+if [ "$ACTION" = "list" ]; then
+    [ -f "$QUEUE_FILE" ] && cat "$QUEUE_FILE" || echo "[]"
+    exit 0
+fi
+
+if [ "$ACTION" = "remove" ] && [ -n "$TARGET_PATH" ]; then
+    python3 - "$QUEUE_FILE" "$TARGET_PATH" <<'PY'
+import json, sys
+qfile, target = sys.argv[1], sys.argv[2]
+try:
+    with open(qfile, "r", encoding="utf-8") as f:
+        items = json.load(f)
+except Exception:
+    items = []
+items = [x for x in items if x.get("path") != target]
+with open(qfile, "w", encoding="utf-8") as f:
+    json.dump(items, f, indent=2)
+PY
+    exit 0
+fi
+
+if [ "$ACTION" = "push" ] && [ -n "$TARGET_PATH" ]; then
+    NAME="$(basename "$TARGET_PATH")"
+    if [ ! -d "$TARGET_PATH" ]; then
+        notify-send -u critical "Push Failed: $NAME" "Directory not found: $TARGET_PATH"
+        exit 1
+    fi
+
+    cd "$TARGET_PATH" || exit 1
+    OUTPUT=$(bash -c "$PUSH_CMD" 2>&1)
+    STATUS=$?
+
+    if [ $STATUS -eq 0 ]; then
+        notify-send "Pushed: $NAME" "${OUTPUT:-Successfully pushed $TARGET_PATH}"
+        "$0" remove "$TARGET_PATH"
+        exit 0
+    else
+        notify-send -u critical "Push Failed: $NAME" "$OUTPUT"
+        exit $STATUS
+    fi
+fi
+
+echo "Usage: $0 {list|push <path> [cmd]|remove <path>}"
+exit 1

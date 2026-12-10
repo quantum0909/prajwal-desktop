@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.vtu-sync",
+  "name": "VTU Phone Sync",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Manual sync button with animated fill-up progress for VTU folder to phone",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "VTU Phone Sync",
+    "description": "Sync VTU notes and textbooks to your phone with live filling-up indicator",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

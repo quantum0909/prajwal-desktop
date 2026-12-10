@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.mathfix",
+  "name": "Obsidian Math Fix",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Convert math equations to $$ in Obsidian vaults",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Obsidian Math Fix",
+    "description": "Convert LaTeX math delimiters to $$ in Obsidian",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

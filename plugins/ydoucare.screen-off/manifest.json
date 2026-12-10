@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.screen-off",
+  "name": "Screen Off",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Turn off display while keeping all processes running",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Screen Off",
+    "description": "Turn off screen without sleeping (press any key to wake)",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}

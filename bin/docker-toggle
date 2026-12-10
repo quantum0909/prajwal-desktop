@@ -1,5 +1,5 @@
 #!/bin/bash
-# /home/ydoucare/.local/bin/docker-toggle
+# __HOME__/.local/bin/docker-toggle
 # Controls pausing/resuming or stopping/starting docker containers
 
 cmd="${1:-toggle-pause}"

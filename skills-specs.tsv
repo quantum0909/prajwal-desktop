@@ -1,0 +1,14 @@
+# Format: <git_url>|<subpath_glob_from_repo_root>|<target_name_or_auto>
+https://github.com/udaysharmadev/Gravitas.git|skills/*|auto
+https://github.com/DietrichGebert/ponytail.git|skills/*|auto
+https://github.com/JuliusBrussee/caveman.git|skills/*|auto
+https://github.com/HKUDS/CLI-Anything.git|skills/*|auto
+https://github.com/quantum0909/cli-skills.git|cli-skills-requirements/*|auto
+https://github.com/coopersimson96/aar-loop.git|.|aar-loop
+https://github.com/wrong-nebula/forma.git|.|forma
+https://github.com/morluto/rea.git|.agents/skills/reverse-engineer-anything|reverse-engineer-anything
+https://github.com/D4Vinci/Scrapling.git|agent-skill/Scrapling-Skill|scrapling-official
+https://github.com/Graphify-Labs/graphify.git|skills/graphify|graphify
+https://github.com/headroomlabs-ai/headroom.git|skills/headroom|headroom
+https://github.com/multica-ai/andrej-karpathy-skills.git|skills/karpathy-guidelines|karpathy-guidelines
+https://github.com/ayghri/i-have-adhd.git|skills/i-have-adhd|i-have-adhd

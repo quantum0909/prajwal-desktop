@@ -1,0 +1,11 @@
+{
+  "SleepingTabsEnabled": true,
+  "SleepingTabsTimeout": 300,
+  "EfficiencyModeEnabled": true,
+  "EfficiencyMode": 2,
+  "BackgroundModeEnabled": false,
+  "StartupBoostEnabled": false,
+  "NetworkPredictionOptions": 2,
+  "EdgeShoppingAssistantEnabled": false,
+  "ShowRecommendationsEnabled": false
+}

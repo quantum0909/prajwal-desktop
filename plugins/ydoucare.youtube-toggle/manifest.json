@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.youtube-toggle",
+  "name": "YouTube Toggle",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Status bar icon for YouTube to close completely or launch to save maximum system resources",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "YouTube",
+    "description": "Close completely or launch YouTube on Workspace 3",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

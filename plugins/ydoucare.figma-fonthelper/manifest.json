@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.figma-fonthelper",
+  "name": "Figma Font Helper",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Taskbar button to launch Figma Font Helper",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Figma Font Helper",
+    "description": "Launch Figma Font Helper",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

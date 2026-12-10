@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 CONV_ID="4f891348-e880-45f2-9888-25ff0b8bf819"
-TARGET_DIR="/home/ydoucare/Work/orcha otptmistion"
+TARGET_DIR="__HOME__/Work/orcha otptmistion"
 
 # Focus if already open, else spawn
 WIN_ID=$(hyprctl clients -j | jq -r ".[] | select(.initialClass == \"org.omarchy.orca-chat\" or .class == \"org.omarchy.orca-chat\") | .address" | head -n 1)

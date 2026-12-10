@@ -41,7 +41,7 @@ def extract_metadata(app_path: Path, slug: str):
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)
         try:
-            seven_z = shutil.which("7z") or "/home/ydoucare/.local/bin/7z"
+            seven_z = shutil.which("7z") or "__HOME__/.local/bin/7z"
             has_7z = Path(seven_z).exists()
 
             desktop_files = []

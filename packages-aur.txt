@@ -1,0 +1,3 @@
+electron44-bin
+ferdium-bin
+penpot-desktop-bin

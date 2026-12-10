@@ -1,0 +1,35 @@
+mode = "dark"
+
+accent = "#eab675"
+selection = "#241e17"
+muted = "#4a4744"
+
+# Dominant dark primary background extracted from image shadows
+background = "#0f0d0a"
+dark_background = "#0a0806"
+darker_background = "#060504"
+lighter_background = "#191612"
+
+# Foreground light tones averaged from image highlights
+foreground = "#d8d3cf"
+dark_foreground = "#6d6761"
+light_foreground = "#ada7a1"
+bright_foreground = "#f5f2ef"
+
+# Normal colors (exact image hue angles, tuned for terminal clarity)
+red = "#b77464"
+yellow = "#b7b550"
+orange = "#b79263"
+green = "#90b764"
+cyan = "#64a1b7"
+blue = "#647db7"
+magenta = "#b76390"
+brown = "#624e35"
+
+# Bright colors
+bright_red = "#ea8b75"
+bright_yellow = "#eae866"
+bright_green = "#b3ea75"
+bright_cyan = "#75cbea"
+bright_blue = "#7597ea"
+bright_magenta = "#ea75b4"

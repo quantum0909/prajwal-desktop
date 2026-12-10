@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Check if youtube-music is running, launch if needed
+if ! pgrep -x "youtube-music" >/dev/null 2>&1; then
+    __HOME__/.local/bin/ytm-toggle >/dev/null 2>&1 &
+    sleep 2
+fi
+
+# Open Web Login in default browser
+xdg-open "http://127.0.0.1:37284/login" || microsoft-edge "http://127.0.0.1:37284/login"

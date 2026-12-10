@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+API="http://127.0.0.1:37284/api/sleep"
+
+arg="${1:-status}"
+
+case "$arg" in
+  off|disable|none|0)
+    curl -s -X POST "$API" \
+      -H "Content-Type: application/json" \
+      -d '{"enabled": false, "minutes": 0}' >/dev/null
+    echo "Sleep timer disabled. Playback will continue without inactivity pause."
+    ;;
+  status|"")
+    res=$(curl -s "$API" 2>/dev/null || echo '{"error":"offline"}')
+    if [[ "$res" == *"offline"* ]]; then
+      echo "YouTube Music is not running or server offline."
+      exit 1
+    fi
+    enabled=$(echo "$res" | jq -r '.enabled')
+    minutes=$(echo "$res" | jq -r '.minutes')
+    idle=$(echo "$res" | jq -r '.idleMinutes')
+    remaining=$(echo "$res" | jq -r '.remainingMinutes')
+    if [ "$enabled" = "true" ]; then
+      echo "Sleep Timer: ACTIVE ($minutes min)"
+      echo "Idle time:   $idle min"
+      echo "Pauses in:   $remaining min"
+    else
+      echo "Sleep Timer: DISABLED"
+    fi
+    ;;
+  *)
+    if ! [[ "$arg" =~ ^[0-9]+$ ]]; then
+      echo "Usage: ytm-sleep [minutes|off|status]"
+      echo "Examples:"
+      echo "  ytm-sleep 30       # Pause if inactive for 30 minutes"
+      echo "  ytm-sleep 45       # Pause if inactive for 45 minutes"
+      echo "  ytm-sleep off      # Turn off sleep timer"
+      echo "  ytm-sleep status   # View current timer status"
+      exit 1
+    fi
+    curl -s -X POST "$API" \
+      -H "Content-Type: application/json" \
+      -d "{\"enabled\": true, \"minutes\": $arg}" >/dev/null
+    echo "Sleep timer set to $arg minutes."
+    ;;
+esac

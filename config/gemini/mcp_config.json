@@ -1,0 +1,43 @@
+{
+  "mcpServers": {
+    "annas-mcp": {
+      "args": [
+        "mcp"
+      ],
+      "command": "__HOME__/.local/bin/annas-mcp",
+      "env": {
+        "ANNAS_AUTO_BASE_URL": "true",
+        "ANNAS_BASE_URL": "annas-archive.gl"
+      }
+    },
+    "blender-cad": {
+      "args": [
+        "__HOME__/Work/blende stuff/mcp_server.py"
+      ],
+      "command": "/usr/bin/python3",
+      "env": {
+        "BLENDER_HOST": "localhost",
+        "BLENDER_PORT": "9876"
+      }
+    },
+    "forma": {
+      "command": "__HOME__/.cargo/bin/forma-mcp",
+      "disabled": false
+    },
+    "rea": {
+      "args": [
+        "mcp"
+      ],
+      "command": "__HOME__/.local/share/mise/installs/node/26.8.1/bin/rea"
+    },
+    "solidcraft": {
+      "args": [
+        "--cli",
+        "mcp",
+        "--allow-path",
+        "__HOME__/Projects/mini poject"
+      ],
+      "command": "__HOME__/apps/artcraft/solidcraft-0.56.0-linux-x86_64.AppImage"
+    }
+  }
+}

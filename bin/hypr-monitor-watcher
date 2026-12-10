@@ -1,0 +1,30 @@
+#!/bin/bash
+# hypr-monitor-watcher: Automatically reapply monitor layout when monitors connect/disconnect/wake
+
+SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+
+# Fallback search if signature empty
+if [[ ! -S "$SOCKET" ]]; then
+  SOCKET=$(ls -t "$XDG_RUNTIME_DIR"/hypr/*/.socket2.sock 2>/dev/null | head -1)
+fi
+
+apply_layout() {
+  sleep 0.8
+  # Check if both DP-1 and eDP-1 exist and are enabled
+  local count
+  count=$(hyprctl monitors -j | jq '[.[] | select(.disabled != true)] | length' 2>/dev/null || echo 0)
+  if (( count > 1 )); then
+    hyprctl eval 'hl.monitor({ output = "eDP-1", mode = "1366x768@60.0", position = "0x312", scale = 1 })' >/dev/null 2>&1 || true
+    hyprctl eval 'hl.monitor({ output = "DP-1", mode = "1920x1080@60.0", position = "1366x0", scale = 1 })' >/dev/null 2>&1 || true
+  fi
+}
+
+apply_layout
+
+socat -u "UNIX-CONNECT:$SOCKET" - | while read -r line; do
+  case "$line" in
+    monitoradded*|monitorremoved*)
+      apply_layout
+      ;;
+  esac
+done

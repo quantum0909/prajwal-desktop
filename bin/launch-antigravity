@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+
+# Project folder selector & launcher for Google Antigravity (agy)
+
+chosen_dir=""
+
+if [[ $# -ge 1 && -d "$1" ]]; then
+  chosen_dir="$1"
+else
+  initial_dir="$HOME/Work"
+  [[ -d "$initial_dir" ]] || initial_dir="$HOME"
+
+  # Pop up native directory selection dialog
+  chosen_dir=$(zenity --file-selection \
+    --directory \
+    --filename="$initial_dir/" \
+    --title="Select Project Folder for Antigravity" \
+    2>/dev/null || true)
+fi
+
+# Exit cleanly if user cancelled or no directory was selected
+if [[ -z "${chosen_dir:-}" || ! -d "$chosen_dir" ]]; then
+  exit 0
+fi
+
+cd "$chosen_dir"
+
+# Prevent mise from checking online or auto-updating on launch
+export MISE_OFFLINE=1
+
+# Launch agy in Omarchy's styled terminal
+exec omarchy-launch-tui --app-id=org.omarchy.agent agy "$@"

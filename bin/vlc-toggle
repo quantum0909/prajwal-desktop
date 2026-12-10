@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Launch VLC, or focus it when it is already running.
+if hyprctl clients -j | jq -e '.[] | select(.class == "vlc")' >/dev/null 2>&1; then
+  hyprctl dispatch focuswindow 'class:^(vlc)$'
+else
+  vlc >/dev/null 2>&1 &
+fi

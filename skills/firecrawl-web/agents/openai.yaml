@@ -1,0 +1,15 @@
+interface:
+  display_name: "Firecrawl Web"
+  short_description: "Use Firecrawl only for explicit web research"
+  default_prompt: "Use $firecrawl-web to research this topic on the web."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "firecrawl"
+      description: "Firecrawl web-research MCP server"
+      transport: "streamable_http"
+      url: "https://mcp.firecrawl.dev/v2/mcp"
+
+policy:
+  allow_implicit_invocation: false

@@ -1,44 +1,44 @@
 # Prajwal's Desktop (`prajwal-desktop`)
 
-One-command installer for all of my Omarchy shell plugins, third-party widgets, helper scripts, and bar layout (`shell.json`).
+Complete, portable backup & one-command installer for migrating my Omarchy + Hyprland desktop environment to a new PC.
 
-## One-Line Install
+## One-Line Install (New PC)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/quantum0909/prajwal-desktop/main/install.sh | bash
 ```
 
-Or clone and run locally:
+With full Arch/AUR package installation:
 
 ```bash
 git clone https://github.com/quantum0909/prajwal-desktop.git
 cd prajwal-desktop
-./install.sh
+./install.sh --with-packages
 ```
 
-## Included Plugins
+Dry run (preview without modifying anything):
 
-### Custom Widgets & Bar (`ydoucare.*`)
-- [omarchy-plugin-apps-refresh](https://github.com/quantum0909/omarchy-plugin-apps-refresh) (`ydoucare.apps-refresh`)
-- [omarchy-plugin-audio](https://github.com/quantum0909/omarchy-plugin-audio) (`ydoucare.audio`)
-- [omarchy-plugin-audio-switch](https://github.com/quantum0909/omarchy-plugin-audio-switch) (`ydoucare.audio-switch`)
-- [omarchy-plugin-bar](https://github.com/quantum0909/omarchy-plugin-bar) (`ydoucare.bar`)
-- [omarchy-plugin-bg-reaper](https://github.com/quantum0909/omarchy-plugin-bg-reaper) (`ydoucare.bg-reaper`)
-- [omarchy-plugin-docker-toggle](https://github.com/quantum0909/omarchy-plugin-docker-toggle) (`ydoucare.docker-toggle`)
-- [omarchy-plugin-figma-fonthelper](https://github.com/quantum0909/omarchy-plugin-figma-fonthelper) (`ydoucare.figma-fonthelper`)
-- [omarchy-plugin-mathfix](https://github.com/quantum0909/omarchy-plugin-mathfix) (`ydoucare.mathfix`)
-- [omarchy-plugin-net-speed](https://github.com/quantum0909/omarchy-plugin-net-speed) (`ydoucare.net-speed`)
-- [omarchy-plugin-orca-chat](https://github.com/quantum0909/omarchy-plugin-orca-chat) (`ydoucare.orca-chat`)
-- [omarchy-plugin-screen-off](https://github.com/quantum0909/omarchy-plugin-screen-off) (`ydoucare.screen-off`)
-- [omarchy-plugin-sys-usage](https://github.com/quantum0909/omarchy-plugin-sys-usage) (`ydoucare.sys-usage`)
-- [omarchy-plugin-vtu-sync](https://github.com/quantum0909/omarchy-plugin-vtu-sync) (`ydoucare.vtu-sync`)
-- [omarchy-plugin-wallpaper-control](https://github.com/quantum0909/omarchy-plugin-wallpaper-control) (`ydoucare.wallpaper-control`)
-- [omarchy-plugin-youtube-toggle](https://github.com/quantum0909/omarchy-plugin-youtube-toggle) (`ydoucare.youtube-toggle`)
-- [omarchy-plugin-yt-music](https://github.com/quantum0909/omarchy-plugin-yt-music) (`ydoucare.yt-music`)
-- [omarchy-plugin-ytmusic-toggle](https://github.com/quantum0909/omarchy-plugin-ytmusic-toggle) (`ydoucare.ytmusic-toggle`)
-- [omarchy-background-override](https://github.com/quantum0909/omarchy-background-override) (`omarchy.background`)
+```bash
+./install.sh --dry-run
+```
 
-### Third-Party Plugins
-- `asdfsnlr.omantigravity` — https://github.com/asdfsnlr/omantigravity
-- `davedes.omcontrol` — https://github.com/Davedes83/OmaControl
-- `io.github.gokivego.antigravity-usage` — https://github.com/gokivego/omarchy-antigravity-usage
+## What's Included
+
+1. **Hyprland (`config/hypr/`):**
+   - `bindings.lua`: `Super+Shift+Ctrl+A` Antigravity project picker popup (`launch-antigravity`), `Super+M` YouTube Music popup, `Super+Shift+Esc` Screen Off submap, multi-monitor shared dynamic workspace navigation (`Super+1..0`, `Super+\` swap displays)
+   - `shared-workspaces.lua`: Global shared workspaces across monitors
+   - `hyprland.lua`: Floating rules (YT Music, Zenity, VTU Sync), opaque rules for ArtCraft/LightCraft/GIMP/Blender, Edge focus rules
+   - `looknfeel.lua`, `input.lua`, `autostart.lua`, `hyprsunset.conf`, `xdph.conf`, `monitors.lua.example`
+2. **Omarchy Config (`config/omarchy/`):**
+   - `shell.json` bar layout, `shell.toml`, `omarchy-menu.jsonc`, `defaults/` (`agy`, `voxtype`), `branding/`, `hooks/`, `themes/ydoucare`, `themes/lightcraft`
+3. **Plugins:**
+   - **Standalone repo:** `ydoucare.yt-music` ([omarchy-plugin-yt-music](https://github.com/quantum0909/omarchy-plugin-yt-music))
+   - **Bundled plugins (`plugins/`):** 18 custom/cloned plugins (`omarchy.background`, `apps-refresh`, `audio`, `audio-switch`, `bar`, `bg-reaper`, `docker-toggle`, `figma-fonthelper`, `mathfix`, `net-speed`, `orca-chat`, `push-queue`, `screen-off`, `sys-usage`, `vtu-sync`, `wallpaper-control`, `youtube-toggle`, `ytmusic-toggle`)
+   - **Third-party links:** `asdfsnlr/omantigravity`, `gokivego/omarchy-antigravity-usage`
+4. **Custom Scripts (`bin/`):**
+   - `launch-antigravity`, `omarchy-agent`, `omarchy-push-repo`, `omarchy-sync-appimages`, `omarchy-audio-switch`, `hypr-monitor-watcher`, `fast-webapp`, `bg-reaper`, `btop-toggle`, `docker-toggle`, `obsidian-mathfix`, `screen-off`, `sys-stat`, `wallpaper-cycler`, `yt-toggle`, `ytm-*`, etc.
+5. **Terminals & Gemini CLI (`config/terminals/`, `config/gemini/`, `config/bashrc.append`):**
+   - `starship.toml`, `alacritty`, `ghostty`, `kitty`, `btop`, `GEMINI.md`, `agents/` (`primary`, etc.), `hooks/`, `mcp_config.json`
+6. **Skills & Packages:**
+   - Upstream skill links in [`skills-specs.tsv`](skills-specs.tsv) + GSD (`get-shit-done-cc`) + 33 standalone skills in [`skills/`](skills/)
+   - Package snapshots in [`packages-pacman.txt`](packages-pacman.txt) and [`packages-aur.txt`](packages-aur.txt)

@@ -1,7 +1,6 @@
 {
   "bar": {
     "background": "glassy",
-    "id": "ydoucare.bar",
     "layout": {
       "center": [
         {
@@ -88,6 +87,9 @@
         },
         {
           "id": "ydoucare.apps-refresh"
+        },
+        {
+          "id": "ydoucare.push-queue"
         },
         {
           "id": "ydoucare.mathfix"

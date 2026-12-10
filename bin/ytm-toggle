@@ -29,9 +29,9 @@ if ! pgrep -x "youtube-music" >/dev/null 2>&1; then
         IFS=','
         EXT_JOINED="${EXT_PATHS[*]}"
         unset IFS
-        uwsm-app "${UWSM_OPTS[@]}" -- /home/ydoucare/.local/bin/youtube-music "${CACHE_FLAGS[@]}" "--load-extension=$EXT_JOINED"
+        uwsm-app "${UWSM_OPTS[@]}" -- __HOME__/.local/bin/youtube-music "${CACHE_FLAGS[@]}" "--load-extension=$EXT_JOINED"
     else
-        uwsm-app "${UWSM_OPTS[@]}" -- /home/ydoucare/.local/bin/youtube-music "${CACHE_FLAGS[@]}"
+        uwsm-app "${UWSM_OPTS[@]}" -- __HOME__/.local/bin/youtube-music "${CACHE_FLAGS[@]}"
     fi
 
     # Wait up to 5 seconds for window to appear

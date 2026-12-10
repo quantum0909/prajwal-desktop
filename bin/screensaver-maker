@@ -1,0 +1,103 @@
+#!/bin/bash
+
+# Suppress Vulkan warnings
+export RADV_DEBUG=nohiz
+export AMD_VULKAN_ICD=RADV
+exec 2>/dev/null
+
+# Screensaver ASCII Art Generator - Uses Delta Corps Priest 1 font
+SCREENSAVER_FILE="$HOME/.config/omarchy/branding/screensaver.txt"
+FONT_DIR="$HOME/.local/share/figlet"
+FONT_FILE="$FONT_DIR/Delta-Corps-Priest-1.flf"
+FONT_URL="https://raw.githubusercontent.com/xero/figlet-fonts/master/Delta%20Corps%20Priest%201.flf"
+
+# Common zenity options for centered, non-fullscreen dialogs
+ZENITY_OPTS="--modal"
+
+# Function to run zenity with fixed size (prevents fullscreen)
+run_zenity() {
+    GDK_BACKEND=x11 zenity "$@" 2>/dev/null
+}
+
+# Check if figlet is installed
+if ! command -v figlet &> /dev/null; then
+    zenity $ZENITY_OPTS --question \
+        --title="Missing Dependency" \
+        --text="The 'figlet' package is required.\n\nInstall it now?" \
+        --width=400 --height=150
+
+    if [ $? -eq 0 ]; then
+        if command -v pacman &> /dev/null; then
+            pkexec pacman -S --noconfirm figlet
+        elif command -v apt &> /dev/null; then
+            pkexec apt install -y figlet
+        else
+            zenity $ZENITY_OPTS --error --text="Please install 'figlet' manually." --width=300 --height=100
+            exit 1
+        fi
+    else
+        exit 1
+    fi
+fi
+
+# Download font if not present
+if [ ! -f "$FONT_FILE" ]; then
+    mkdir -p "$FONT_DIR"
+    zenity $ZENITY_OPTS --info --text="Downloading Delta Corps Priest 1 font..." --timeout=2 --width=300 --height=100 &
+    curl -sL "$FONT_URL" -o "$FONT_FILE" 2>/dev/null
+    if [ ! -f "$FONT_FILE" ]; then
+        zenity $ZENITY_OPTS --error --text="Failed to download font." --width=300 --height=100
+        exit 1
+    fi
+fi
+
+# Get the word from user
+WORD=$(zenity $ZENITY_OPTS --entry \
+    --title="Screensaver Text Generator" \
+    --text="Enter the word for your screensaver:" \
+    --entry-text="OMARCHY" \
+    --width=400 --height=150)
+
+if [ $? -ne 0 ] || [ -z "$WORD" ]; then
+    exit 0
+fi
+
+# Convert only letters to uppercase, preserve numbers and special characters
+WORD=$(echo "$WORD" | tr '[:lower:]' '[:upper:]')
+
+# Generate ASCII art with Delta Corps Priest 1 font (patched to support 0-9, !, $, %)
+ASCII_ART=$(figlet -d "$FONT_DIR" -f "Delta-Corps-Priest-1" -w 10000 "$WORD" 2>/dev/null)
+
+if [ -z "$ASCII_ART" ]; then
+    zenity $ZENITY_OPTS --error --text="Failed to generate ASCII art." --width=300 --height=100
+    exit 1
+fi
+
+# Check if text is too wide (more than 200 chars per line)
+MAX_WIDTH=$(echo "$ASCII_ART" | awk '{ if (length > max) max = length } END { print max }')
+if [ "$MAX_WIDTH" -gt 200 ]; then
+    zenity $ZENITY_OPTS --warning \
+        --title="Text Too Wide" \
+        --text="The text is $MAX_WIDTH characters wide.\nConsider using a shorter word (max ~15 characters recommended)." \
+        --width=400 --height=150
+fi
+
+# Preview - calculate window size based on content
+PREVIEW_WIDTH=$((MAX_WIDTH * 10 + 100))
+[ "$PREVIEW_WIDTH" -lt 800 ] && PREVIEW_WIDTH=800
+[ "$PREVIEW_WIDTH" -gt 1600 ] && PREVIEW_WIDTH=1600
+
+run_zenity $ZENITY_OPTS --text-info \
+    --title="Preview (scroll right if needed)" \
+    --filename=<(echo "$ASCII_ART") \
+    --font="monospace 8" \
+    --width=$PREVIEW_WIDTH --height=400 \
+    --ok-label="Save" \
+    --cancel-label="Cancel"
+
+if [ $? -eq 0 ]; then
+    mkdir -p "$(dirname "$SCREENSAVER_FILE")"
+    [ -f "$SCREENSAVER_FILE" ] && cp "$SCREENSAVER_FILE" "${SCREENSAVER_FILE}.backup"
+    echo "$ASCII_ART" > "$SCREENSAVER_FILE"
+    zenity $ZENITY_OPTS --info --text="Screensaver updated!\nBackup saved as .backup" --width=300 --height=100
+fi

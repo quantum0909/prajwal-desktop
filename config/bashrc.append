@@ -1,0 +1,9 @@
+# >>> prajwal-desktop >>>
+export LIGHTCRAFT_LENSFUN_DIR=/usr/share/lensfun/version_1
+export PATH="$HOME/.local/bin:$PATH"
+
+# Default `agy` to custom primary agent (use `command agy` for built-in)
+agy() {
+  command agy --agent primary "$@"
+}
+# <<< prajwal-desktop <<<

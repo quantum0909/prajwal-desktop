@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.net-speed",
+  "name": "Network Speed",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Ultra-lightweight real-time network speed indicator beside network icon",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Network Speed",
+    "description": "Real-time network speed (11m, 100k, 1g, 0b)",
+    "category": "Network",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

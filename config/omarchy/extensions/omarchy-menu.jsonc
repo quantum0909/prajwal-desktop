@@ -1,0 +1,77 @@
+{
+  // Graphical Display Settings (nwg-displays) at the top of Settings/Setup tab
+  "setup.monitors": {
+    "icon": "󰍹",
+    "label": "Displays & Monitors",
+    "description": "Graphical display positioning, resolution & 100Hz refresh rate",
+    "aliases": ["displays", "monitors", "display-settings", "nwg-displays", "screens", "resolution"],
+    "action": "nwg-displays"
+  },
+
+  // Replace the packaged Gemini entry with the locally installed Antigravity CLI.
+  "setup.default.agent.gemini": {
+    "label": "Antigravity",
+    "checked": "[[ \"$(omarchy-default-agent)\" == \"antigravity\" ]]",
+    "action": "omarchy-antigravity-default"
+  },
+
+  // Refresh AppImages (move from Downloads & sync ~/apps)
+  "update.apps": {
+    "icon": "",
+    "label": "Refresh Apps",
+    "description": "Move from Downloads & sync ~/apps for AppImages",
+    "aliases": ["refresh-apps", "sync-apps"],
+    "action": "__HOME__/.local/bin/omarchy-sync-appimages"
+  },
+
+  // Fullscreen preview of the starting/unlock screen with ydoucare ASCII art
+  "style.unlock-preview": {
+    "icon": "󰟵",
+    "label": "Review Ydoucare Unlock",
+    "description": "Fullscreen preview of the Ydoucare starting/unlock screen",
+    "aliases": ["preview-unlock", "review-unlock"],
+    "action": "imv -f __HOME__/.config/omarchy/themes/ydoucare/preview-unlock.png"
+  },
+
+  // Apply ydoucare to the Plymouth boot & SDDM login unlock screen
+  "style.unlock-apply": {
+    "icon": "",
+    "label": "Apply Ydoucare Unlock",
+    "description": "Set Ydoucare as the starting/unlock screen",
+    "when": "[[ \"$(omarchy-plymouth-current)\" != \"ydoucare\" ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation 'omarchy-plymouth-set-by-theme ydoucare'"
+  },
+
+  // Reset to default starting/unlock screen
+  "style.unlock-reset": {
+    "icon": "",
+    "label": "Reset Unlock to Default",
+    "description": "Restore stock Omarchy starting/unlock screen",
+    "when": "[[ \"$(omarchy-plymouth-current)\" != \"default\" ]]",
+    "action": "omarchy-launch-floating-terminal-with-presentation omarchy-plymouth-reset"
+  },
+
+  // Screen Off at the top of System menu (Super + Esc)
+  "system.screensaver": {
+    "icon": "󰶐",
+    "label": "Screen Off",
+    "description": "Turn off screen (wakes on Escape or Enter only; mouse wiggle ignored)",
+    "aliases": ["screen-off", "display-off", "blank"],
+    "action": "__HOME__/.local/bin/screen-off"
+  },
+  "system.screensaver-run": {
+    "icon": "󱄄",
+    "label": "Screensaver",
+    "aliases": ["screensaver"],
+    "action": "omarchy-launch-screensaver force"
+  },
+
+  // Configure bootloader menu (Linux first, Linux Omarchy second, add Windows Boot Manager)
+  "system.boot-menu-setup": {
+    "icon": "󰌢",
+    "label": "Configure Boot Menu (Dual Boot)",
+    "description": "Reorder Linux kernels and add Windows Boot Manager",
+    "action": "omarchy-launch-floating-terminal-with-presentation omarchy-boot-menu-setup"
+  }
+}
+
