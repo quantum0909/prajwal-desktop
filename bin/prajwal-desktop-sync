@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Sync live Omarchy plugins, 3rd-party git plugins, skills, configs, and packages into prajwal-desktop."""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+HOME_STR = str(HOME)
+REPO = HOME / "Projects/prajwal-desktop"
+OMARCHY_PLUGINS = HOME / ".config/omarchy/plugins"
+GEMINI_SKILLS = HOME / ".gemini/skills"
+LOCAL_BIN = HOME / ".local/bin"
+
+SKIP_PLUGINS = {"ydoucare.yt-music", "ydoucare.vlc-toggle"}
+COVERED_SKILL_PREFIXES = ("gsd-", "cli-anything-", "caveman", "ponytail", "gravitas")
+COVERED_SKILL_EXACT = {
+    "aar-loop", "forma", "rea", "reverse-engineer-anything", "scrapling-official",
+    "graphify", "headroom", "karpathy-guidelines", "i-have-adhd",
+    "cli-skills", "cli-final", "bluf", "project-spec",
+    "cavecrew", "megacave", "ultracave", "investigate-first", "lean-build",
+    "migration", "safe-refactor", "surgical-patch", "verify-and-stop",
+    "cli-hub-meta-skill",
+}
+
+
+def template_text(path: Path) -> None:
+    try:
+        data = path.read_bytes()
+        if b"\x00" in data:
+            return
+        text = data.decode("utf-8")
+        if HOME_STR in text:
+            path.write_text(text.replace(HOME_STR, "__HOME__"), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def copy_templated_file(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src.resolve(), dst)
+    template_text(dst)
+
+
+def ignore_junk(_d, files):
+    return [
+        f for f in files
+        if ".bak." in f or f in {".git", "target", "node_modules", "__pycache__", ".DS_Store"} or f.endswith(".pyc")
+    ]
+
+
+def sync_plugins() -> list[tuple[str, str]]:
+    """Sync bundled plugins and return discovered 3rd-party git plugins [(id, url)]."""
+    dst_plugins = REPO / "plugins"
+    dst_plugins.mkdir(parents=True, exist_ok=True)
+    third_party: list[tuple[str, str]] = []
+    live_bundled: set[str] = set()
+
+    if not OMARCHY_PLUGINS.exists():
+        return third_party
+
+    for pdir in sorted(OMARCHY_PLUGINS.iterdir()):
+        if not pdir.is_dir():
+            continue
+        pid = pdir.name
+        if pid in SKIP_PLUGINS:
+            continue
+        if (pdir / ".git").exists() and not pid.startswith(("ydoucare.", "omarchy.")):
+            res = subprocess.run(
+                ["git", "-C", str(pdir), "remote", "get-url", "origin"],
+                capture_output=True, text=True,
+            )
+            url = res.stdout.strip()
+            if url:
+                third_party.append((pid, url))
+            continue
+
+        # Skip empty dirs (e.g. vlc-toggle)
+        if not any(pdir.iterdir()):
+            continue
+
+        live_bundled.add(pid)
+        dst = dst_plugins / pid
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(pdir, dst, ignore=ignore_junk, symlinks=False)
+        for f in dst.rglob("*"):
+            if f.is_file():
+                template_text(f)
+
+    # Remove plugins deleted locally
+    for existing in list(dst_plugins.iterdir()):
+        if existing.is_dir() and existing.name not in live_bundled:
+            shutil.rmtree(existing)
+
+    return third_party
+
+
+def update_install_third_party(third_party: list[tuple[str, str]]) -> None:
+    install_sh = REPO / "install.sh"
+    text = install_sh.read_text(encoding="utf-8")
+    lines = ['THIRD_PARTY_REPOS=(']
+    for pid, url in third_party:
+        lines.append(f'  "{pid}|{url}"')
+    lines.append(')')
+    replacement = "\n".join(lines)
+    new_text, count = re.subn(
+        r"THIRD_PARTY_REPOS=\(\n.*?\n\)",
+        replacement,
+        text,
+        flags=re.DOTALL,
+    )
+    if count and new_text != text:
+        install_sh.write_text(new_text, encoding="utf-8")
+
+
+def sync_skills() -> None:
+    dst_skills = REPO / "skills"
+    dst_skills.mkdir(parents=True, exist_ok=True)
+    live_standalone: set[str] = set()
+
+    for skills_root in (GEMINI_SKILLS, HOME / ".agents/skills"):
+        if not skills_root.exists():
+            continue
+        for item in sorted(skills_root.iterdir()):
+            if item.name.startswith("."):
+                continue
+            target = item.resolve()
+            if not target.is_dir() or str(target).startswith("/usr/share/omarchy"):
+                continue
+            name = item.name
+            if name in live_standalone:
+                continue
+            if name.startswith(COVERED_SKILL_PREFIXES) or name in COVERED_SKILL_EXACT:
+                continue
+            live_standalone.add(name)
+            dst = dst_skills / name
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(target, dst, ignore=ignore_junk, symlinks=False)
+
+    for existing in list(dst_skills.iterdir()):
+        if existing.is_dir() and existing.name not in live_standalone:
+            shutil.rmtree(existing)
+
+
+def sync_configs_and_bin() -> None:
+    # Refresh tracked bin scripts
+    bin_dir = REPO / "bin"
+    for f in sorted(bin_dir.iterdir()):
+        if not f.is_file():
+            continue
+        live = LOCAL_BIN / f.name
+        if live.exists() and live.stat().st_size < 200_000:
+            copy_templated_file(live, f)
+            f.chmod(0o755)
+
+    # Hyprland configs
+    for fname in ["autostart.lua", "bindings.lua", "hyprland.lua", "hyprsunset.conf", "input.lua", "looknfeel.lua", "shared-workspaces.lua", "xdph.conf"]:
+        src = HOME / ".config/hypr" / fname
+        if src.exists():
+            copy_templated_file(src, REPO / "config/hypr" / fname)
+
+    # Omarchy configs
+    for rel in ["shell.json", "shell.toml", "edge-performance-policy.json", "defaults/agent", "defaults/dictation", "extensions/omarchy-menu.jsonc"]:
+        src = HOME / ".config/omarchy" / rel
+        if src.exists():
+            copy_templated_file(src, REPO / "config/omarchy" / rel)
+
+    cur_theme = HOME / ".local/state/omarchy/current/theme.name"
+    if cur_theme.exists():
+        (REPO / "config/omarchy/current-theme.txt").write_text(cur_theme.read_text().strip() + "\n")
+
+    # Packages
+    (REPO / "packages-pacman.txt").write_text(subprocess.check_output(["pacman", "-Qqen"], text=True))
+    (REPO / "packages-aur.txt").write_text(subprocess.check_output(["pacman", "-Qqem"], text=True))
+
+
+def queue_push() -> None:
+    qfile = HOME / ".config/omarchy/push-queue.json"
+    try:
+        items = json.loads(qfile.read_text()) if qfile.exists() else []
+    except Exception:
+        items = []
+    repo_str = str(REPO)
+    if not any(x.get("path") == repo_str for x in items):
+        items.append({
+            "name": "prajwal-desktop",
+            "path": repo_str,
+            "command": "git add -A && git commit -m 'Sync desktop changes' && git push",
+        })
+        qfile.parent.mkdir(parents=True, exist_ok=True)
+        qfile.write_text(json.dumps(items, indent=2) + "\n")
+    print("Queued prajwal-desktop in Repo Push Queue.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sync local desktop changes into prajwal-desktop")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--push", action="store_true", help="Commit and push changes to GitHub")
+    group.add_argument("--queue", action="store_true", help="Add prajwal-desktop to Repo Push Queue")
+    args = parser.parse_args()
+
+    third_party = sync_plugins()
+    update_install_third_party(third_party)
+    sync_skills()
+    sync_configs_and_bin()
+
+    st = subprocess.run(["git", "-C", str(REPO), "status", "--short"], capture_output=True, text=True)
+    changes = st.stdout.strip()
+    if not changes:
+        print("No changes detected; prajwal-desktop is up to date.")
+        return 0
+
+    print("Changed files:")
+    print(changes)
+
+    if args.push:
+        ts = datetime.now().strftime("%Y-%m-%d %H:%M")
+        subprocess.run(["git", "-C", str(REPO), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(REPO), "commit", "-m", f"Sync desktop changes ({ts})"], check=True)
+        subprocess.run(["git", "-C", str(REPO), "push"], check=True)
+        print("Committed and pushed prajwal-desktop.")
+    elif args.queue:
+        queue_push()
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

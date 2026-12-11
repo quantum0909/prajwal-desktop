@@ -3,4 +3,4 @@
 
 ## Project: prajwal-desktop | Stack: Bash + Hyprland Lua + Omarchy QML | Phase: Phase 3 (Release & Export)
 - Specs: [x] PRD.md [x] Architecture.md [x] Rules.md [x] Phases.md [x] Design.md [x] Memory.md
-- Last Done: Committed and pushed `prajwal-desktop` to GitHub | Next Active: Ready to install on any new PC | Blockers: None
+- Last Done: Pushed `prajwal-desktop-sync` and synced desktop changes to `origin/main` | Next Active: Use `prajwal-desktop-sync --push` for future updates | Blockers: None
