@@ -68,6 +68,8 @@ def sync_plugins() -> list[tuple[str, str]]:
     for pdir in sorted(OMARCHY_PLUGINS.iterdir()):
         if not pdir.is_dir():
             continue
+        if pdir.is_symlink() and str(pdir.resolve()).startswith("/usr/share/"):
+            continue
         pid = pdir.name
         if pid in SKIP_PLUGINS:
             continue

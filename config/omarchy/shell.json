@@ -63,8 +63,23 @@
           "id": "omarchy.system-update"
         },
         {
+          "alwaysShow": true,
+          "id": "omarchy.indicators",
+          "items": [
+            "PasswordlessSudo"
+          ]
+        },
+        {
           "alwaysShow": false,
-          "id": "omarchy.indicators"
+          "id": "omarchy.indicators",
+          "items": [
+            "ScreenRecording",
+            "RemoteSession",
+            "Reminder",
+            "NightLight",
+            "Dnd",
+            "StayAwake"
+          ]
         },
         {
           "id": "ydoucare.vtu-sync"
@@ -81,6 +96,9 @@
       "right": [
         {
           "id": "omarchy.tray"
+        },
+        {
+          "id": "ydoucare.tg-sync"
         },
         {
           "id": "omarchy.keyboard-layout"
@@ -113,6 +131,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "ydoucare.audio"
         },
         {
@@ -130,12 +151,17 @@
     "position": "bottom"
   },
   "dock": {
+    "position": "right",
     "visibility": "off"
   },
   "idle": {
     "lock": 300,
     "screensaver": 150
   },
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "io.voxtype.settings"
+    }
+  ],
   "version": 1
 }

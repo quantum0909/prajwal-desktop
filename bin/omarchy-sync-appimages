@@ -176,6 +176,172 @@ def extract_metadata(app_path: Path, slug: str):
 
     return final_name, generic_name, comment, categories, icon_path, keywords
 
+def is_executable_file(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    if os.access(path, os.X_OK):
+        return True
+    try:
+        with path.open("rb") as f:
+            head = f.read(4)
+        return head == b"\x7fELF" or head.startswith(b"#!")
+    except Exception:
+        return False
+
+def find_tarapp_executable(app_dir: Path) -> Path | None:
+    skip_words = ("updater", "helper", "uninstall", "crash", "reporter", "xdg-open")
+    candidates = []
+    dir_lower = app_dir.name.lower()
+
+    for p in app_dir.rglob("*"):
+        if not is_executable_file(p):
+            continue
+        if p.name.startswith(".") or p.suffix.lower() in (".so", ".a", ".desktop", ".png", ".svg", ".ico", ".txt", ".md"):
+            continue
+        rel_depth = len(p.relative_to(app_dir).parts)
+        name_lower = p.stem.lower()
+        is_exact = 0 if name_lower == dir_lower else 1
+        is_helper = 1 if any(w in name_lower for w in skip_words) else 0
+        try:
+            size = p.stat().st_size
+        except Exception:
+            size = 0
+        candidates.append((is_helper, is_exact, rel_depth, -size, p))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[:4])
+    best = candidates[0][4]
+    try:
+        best.chmod(best.stat().st_mode | 0o755)
+    except Exception:
+        pass
+    return best
+
+def extract_tarapp_metadata(app_dir: Path, slug: str, exec_path: Path):
+    pretty = prettify_name(app_dir.name)
+    internal_name = ""
+    generic_name = ""
+    comment = f"{pretty} Application"
+    categories = "Utility;"
+    icon_path = ""
+    raw_icon_name = ""
+
+    desktop_files = sorted(app_dir.glob("*.desktop")) + sorted(app_dir.glob("*/*.desktop"))
+    if desktop_files:
+        content = desktop_files[0].read_text(errors="ignore")
+        for line in content.splitlines():
+            if line.startswith("Name=") and not internal_name:
+                val = line.split("=", 1)[1].strip()
+                if val:
+                    internal_name = val
+            elif line.startswith("GenericName="):
+                generic_name = line.split("=", 1)[1].strip()
+            elif line.startswith("Comment="):
+                comment = line.split("=", 1)[1].strip()
+            elif line.startswith("Categories="):
+                categories = line.split("=", 1)[1].strip()
+                if not categories.endswith(";"):
+                    categories += ";"
+            elif line.startswith("Icon="):
+                raw_icon_name = line.split("=", 1)[1].strip()
+
+    icon_candidates = []
+    for ext in (".svg", ".png", ".ico"):
+        icon_candidates.extend(app_dir.rglob(f"*{ext}"))
+    if raw_icon_name:
+        named = [p for p in icon_candidates if p.stem == raw_icon_name]
+        if named:
+            icon_candidates = named
+    if icon_candidates:
+        best_icon = sorted(
+            icon_candidates,
+            key=lambda f: (0 if f.suffix.lower() == ".svg" else (1 if f.suffix.lower() == ".png" else 2), -f.stat().st_size)
+        )[0]
+        dest_icon = ICONS_DIR / f"tarapp-{slug}{best_icon.suffix.lower()}"
+        shutil.copy2(best_icon, dest_icon)
+        icon_path = str(dest_icon)
+
+    if not icon_path:
+        icon_path = "application-x-executable"
+
+    final_name = internal_name or pretty or exec_path.name
+    keywords = f"{pretty};{internal_name};{exec_path.stem};apps;"
+    return final_name, generic_name, comment, categories, icon_path, keywords
+
+def extract_tarballs_from_downloads() -> int:
+    if not DOWNLOADS_DIR.exists():
+        return 0
+    moved = 0
+    tar_patterns = ("*.tar.xz", "*.txz")
+    archives = []
+    for pat in tar_patterns:
+        archives.extend(DOWNLOADS_DIR.glob(pat))
+
+    for archive in archives:
+        if not archive.is_file():
+            continue
+        try:
+            listing = subprocess.run(
+                ["tar", "-tf", str(archive)],
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            if listing.returncode != 0:
+                continue
+            members = [m.strip() for m in listing.stdout.splitlines() if m.strip()]
+            if not members:
+                continue
+            # Safety: reject absolute paths or path traversal
+            if any(m.startswith("/") or ".." in Path(m).parts for m in members):
+                continue
+
+            top_levels = {Path(m).parts[0] for m in members if Path(m).parts}
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                res = subprocess.run(
+                    ["tar", "-xf", str(archive), "-C", tmpdir],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=120
+                )
+                if res.returncode != 0:
+                    continue
+
+                if len(top_levels) == 1:
+                    top_name = next(iter(top_levels))
+                    src_dir = tmp_path / top_name
+                    if src_dir.is_dir():
+                        dest_dir = APPS_DIR / top_name
+                        if dest_dir.exists():
+                            shutil.copytree(src_dir, dest_dir, dirs_exist_ok=True, symlinks=True)
+                        else:
+                            shutil.move(str(src_dir), str(dest_dir))
+                    else:
+                        folder_name = re.sub(r'\.(tar\.xz|txz)$', '', archive.name, flags=re.IGNORECASE)
+                        dest_dir = APPS_DIR / folder_name
+                        dest_dir.mkdir(parents=True, exist_ok=True)
+                        shutil.move(str(src_dir), str(dest_dir / src_dir.name))
+                else:
+                    folder_name = re.sub(r'\.(tar\.xz|txz)$', '', archive.name, flags=re.IGNORECASE)
+                    dest_dir = APPS_DIR / folder_name
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    for item in tmp_path.iterdir():
+                        target = dest_dir / item.name
+                        if item.is_dir():
+                            shutil.copytree(item, target, dirs_exist_ok=True, symlinks=True)
+                        else:
+                            shutil.move(str(item), str(target))
+
+                (dest_dir / ".omarchy-tarapp").touch()
+            archive.unlink(missing_ok=True)
+            moved += 1
+        except Exception:
+            pass
+
+    return moved
+
 def sync_apps(notify: bool = True):
     APPS_DIR.mkdir(parents=True, exist_ok=True)
     DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
@@ -183,8 +349,8 @@ def sync_apps(notify: bool = True):
 
     app_extensions = ("*.AppImage", "*.appimage", "*.Appimg", "*.appimg")
 
-    # 1. Automatically move any AppImage files from ~/Downloads to ~/apps
-    moved_count = 0
+    # 1. Automatically move any AppImage files and extract .tar.xz archives from ~/Downloads to ~/apps
+    moved_count = extract_tarballs_from_downloads()
     if DOWNLOADS_DIR.exists():
         for ext in app_extensions:
             for dl_file in list(DOWNLOADS_DIR.glob(ext)):
@@ -251,14 +417,46 @@ X-AppImage-Source={app_path.resolve()}
             desktop_file.chmod(0o755)
         count += 1
 
-    # Cleanup removed AppImages
-    for existing_desktop in DESKTOP_DIR.glob("appimage-*.desktop"):
-        content = existing_desktop.read_text(errors="ignore")
-        source_line = next((l for l in content.splitlines() if l.startswith("X-AppImage-Source=")), None)
-        if source_line:
-            src_path = Path(source_line.split("=", 1)[1].strip())
-            if not src_path.exists():
-                existing_desktop.unlink(missing_ok=True)
+    # Sync extracted tarball apps in ~/apps/*/.omarchy-tarapp
+    for app_dir in APPS_DIR.iterdir():
+        if not app_dir.is_dir() or not (app_dir / ".omarchy-tarapp").exists():
+            continue
+        exec_path = find_tarapp_executable(app_dir)
+        if not exec_path:
+            continue
+
+        slug = clean_slug(app_dir.name)
+        desktop_file = DESKTOP_DIR / f"tarapp-{slug}.desktop"
+        name, generic_name, comment, categories, icon_path, keywords = extract_tarapp_metadata(app_dir, slug, exec_path)
+
+        generic_line = f"GenericName={generic_name}\n" if generic_name else ""
+        desktop_content = f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name={name}
+{generic_line}Comment={comment}
+Exec="{exec_path.resolve()}" %U
+Icon={icon_path}
+Terminal=false
+Categories={categories}
+Keywords={keywords}
+StartupNotify=true
+X-TarApp-Source={exec_path.resolve()}
+"""
+        if not desktop_file.exists() or desktop_file.read_text(encoding="utf-8") != desktop_content:
+            desktop_file.write_text(desktop_content, encoding="utf-8")
+            desktop_file.chmod(0o755)
+        count += 1
+
+    # Cleanup removed AppImages and TarApps
+    for pattern, key in (("appimage-*.desktop", "X-AppImage-Source="), ("tarapp-*.desktop", "X-TarApp-Source=")):
+        for existing_desktop in DESKTOP_DIR.glob(pattern):
+            content = existing_desktop.read_text(errors="ignore")
+            source_line = next((l for l in content.splitlines() if l.startswith(key)), None)
+            if source_line:
+                src_path = Path(source_line.split("=", 1)[1].strip())
+                if not src_path.exists():
+                    existing_desktop.unlink(missing_ok=True)
 
     # Update desktop database
     subprocess.run(["update-desktop-database", str(DESKTOP_DIR)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -267,9 +465,9 @@ X-AppImage-Source={app_path.resolve()}
 
     if notify:
         if moved_count > 0:
-            msg = f"Moved {moved_count} app{'s' if moved_count != 1 else ''} from Downloads.\nInstalled {count} in ~/apps"
+            msg = f"Moved/extracted {moved_count} app{'s' if moved_count != 1 else ''} from Downloads.\nInstalled {count} in ~/apps"
         else:
-            msg = f"Found {count} AppImage{'s' if count != 1 else ''} in ~/apps"
+            msg = f"Found {count} app{'s' if count != 1 else ''} in ~/apps"
         subprocess.run(
             ["notify-send", "-a", "Omarchy", "-i", "application-x-executable", "Apps Refreshed", msg],
             stdout=subprocess.DEVNULL,

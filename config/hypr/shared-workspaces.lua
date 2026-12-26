@@ -100,6 +100,53 @@ function M.workspace_id(monitor, slot)
   return tonumber(slot) or 1
 end
 
+local current_identities = {}
+
+-- Each connected monitor's identity, keyed by connector, for settings that
+-- belong to the physical monitor rather than the port (see monitor-settings).
+function M.identities()
+  local monitors = {}
+  for _, monitor in ipairs(hl.get_monitors()) do
+    if not monitor.is_mirror then
+      monitors[#monitors + 1] = monitor
+    end
+  end
+
+  local identities = {}
+  local taken = {}
+
+  local function described(monitor)
+    local description = monitor.description or ""
+    return description ~= "" and description or monitor.name
+  end
+
+  for _, monitor in ipairs(monitors) do
+    local identity = current_identities[monitor.name]
+    if identity and not taken[identity] and identity:gsub(" #%d+$", "") == described(monitor) then
+      identities[monitor.name] = identity
+      taken[identity] = true
+    end
+  end
+
+  table.sort(monitors, function(left, right) return left.name < right.name end)
+
+  for _, monitor in ipairs(monitors) do
+    if not identities[monitor.name] then
+      local identity = described(monitor)
+      local count = 1
+      while taken[identity] do
+        count = count + 1
+        identity = described(monitor) .. " #" .. count
+      end
+      identities[monitor.name] = identity
+      taken[identity] = true
+    end
+  end
+
+  current_identities = identities
+  return identities
+end
+
 -- Keep all monitors in block 0 so any status bar widget or tool sees shared workspaces
 function M.reconcile()
   local lines = {}

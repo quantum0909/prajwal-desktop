@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+menu_select_bin="${OMARCHY_MENU_SELECT_BIN:-omarchy-menu-select}"
+agent_launcher="${OMARCHY_AGENT_BIN:-/usr/bin/omarchy-agent}"
+gio_bin="${GIO_BIN:-gio}"
+zenity_bin="${ZENITY_BIN:-zenity}"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  omarchy-ai-launcher              Choose a project, then launch an AI app/agent
+  omarchy-ai-launcher <directory>  Use a directory without opening the picker
+  omarchy-ai-launcher --list       Print the currently discoverable AI choices
+EOF
+}
+
+desktop_records() {
+  local directory desktop basename name exec_line categories
+  declare -A seen_names=()
+
+  for directory in "$HOME/.local/share/applications" "/usr/share/applications"; do
+    [[ -d "$directory" ]] || continue
+
+    while IFS= read -r -d '' desktop; do
+      basename=${desktop##*/}
+      [[ "$basename" == omarchy-agent-*.desktop || "$basename" == antigravity.desktop ]] && continue
+
+      name=$(sed -n 's/^Name=//p' "$desktop" | head -n 1)
+      exec_line=$(sed -n 's/^Exec=//p' "$desktop" | head -n 1)
+      categories=$(sed -n 's/^Categories=//p' "$desktop" | head -n 1)
+      [[ -n "$name" && -n "$exec_line" ]] || continue
+      [[ "$categories" == *Development* ]] || continue
+      [[ "${name,,}" =~ (claude|chatgpt|codex|gemini|antigravity|freebuff|muse|copilot|qwen|kimi|opencode|ai) ]] || continue
+      [[ -n "${seen_names[$name]+set}" ]] && continue
+
+      seen_names["$name"]=1
+      printf '%s\t%s\n' "$name" "$desktop"
+    done < <(find "$directory" -maxdepth 1 -type f -name '*.desktop' -print0 2>/dev/null)
+  done
+}
+
+cli_records() {
+  local desktop agent_id name
+  declare -A seen_ids=()
+
+  for desktop in "$HOME"/.local/share/applications/omarchy-agent-*.desktop \
+                 /usr/share/omarchy/default/applications/omarchy-agent-*.desktop; do
+    [[ -f "$desktop" ]] || continue
+
+    agent_id=${desktop##*/omarchy-agent-}
+    agent_id=${agent_id%.desktop}
+    [[ -n "$agent_id" ]] || continue
+    [[ -n "${seen_ids[$agent_id]+set}" ]] && continue
+
+    if command -v omarchy-cmd-missing >/dev/null 2>&1; then
+      omarchy-cmd-missing "$agent_id" >/dev/null 2>&1 && continue
+    elif ! command -v "$agent_id" >/dev/null 2>&1; then
+      continue
+    fi
+
+    name=$(sed -n 's/^Name=//p' "$desktop" | head -n 1)
+    [[ -n "$name" ]] || name="$agent_id"
+    seen_ids["$agent_id"]=1
+    printf '%s\t%s\n' "$name" "$agent_id"
+  done
+}
+
+print_records() {
+  local kind=$1
+  local record name value
+  shift
+
+  printf '%s\n' "$kind"
+  while IFS=$'\t' read -r name value; do
+    [[ -n "$name" ]] || continue
+    printf '  %s\t%s\n' "$name" "$value"
+  done < <("$@" | sort -f -k1,1)
+}
+
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  usage
+  exit 0
+fi
+
+if [[ "${1:-}" == "--list" ]]; then
+  print_records "Desktop apps" desktop_records
+  print_records "CLI agents" cli_records
+  exit 0
+fi
+
+if (( $# > 1 )); then
+  usage >&2
+  exit 2
+fi
+
+chosen_dir="${1:-}"
+if [[ -z "$chosen_dir" ]]; then
+  initial_dir="$HOME/Work"
+  [[ -d "$initial_dir" ]] || initial_dir="$HOME"
+
+  if ! command -v "$zenity_bin" >/dev/null 2>&1; then
+    printf '%s\n' "Directory picker not found: $zenity_bin" >&2
+    exit 1
+  fi
+
+  chosen_dir=$(
+    "$zenity_bin" --file-selection \
+      --directory \
+      --filename="$initial_dir/" \
+      --title="Select Project Folder for AI Launcher" \
+      2>/dev/null || true
+  )
+fi
+
+if [[ -z "$chosen_dir" || ! -d "$chosen_dir" ]]; then
+  exit 0
+fi
+
+launch_mode=$(
+  "$menu_select_bin" "Launch mode" "Desktop app" "CLI agent" 2>/dev/null || true
+)
+
+if [[ "$launch_mode" == "Desktop app" ]]; then
+  mapfile -t records < <(desktop_records)
+  if (( ${#records[@]} == 0 )); then
+    printf '%s\n' 'No installed AI desktop apps were found.' >&2
+    exit 1
+  fi
+
+  mapfile -t options < <(printf '%s\n' "${records[@]}" | cut -f1 | sort -f -u)
+  choice=$("$menu_select_bin" "Choose desktop AI" "${options[@]}" 2>/dev/null || true)
+  [[ -n "$choice" ]] || exit 0
+
+  desktop_path=""
+  for record in "${records[@]}"; do
+    IFS=$'\t' read -r record_name record_path <<< "$record"
+    if [[ "$record_name" == "$choice" ]]; then
+      desktop_path="$record_path"
+      break
+    fi
+  done
+
+  [[ -n "$desktop_path" ]] || exit 1
+  cd -- "$chosen_dir"
+  exec "$gio_bin" launch "$desktop_path" "$chosen_dir"
+fi
+
+[[ "$launch_mode" == "CLI agent" ]] || exit 0
+
+mapfile -t records < <(cli_records)
+if (( ${#records[@]} == 0 )); then
+  printf '%s\n' 'No installed CLI agents were found.' >&2
+  exit 1
+fi
+
+mapfile -t options < <(printf '%s\n' "${records[@]}" | cut -f1 | sort -f -u)
+choice=$("$menu_select_bin" "Choose CLI agent" "${options[@]}" 2>/dev/null || true)
+[[ -n "$choice" ]] || exit 0
+
+agent_id=""
+for record in "${records[@]}"; do
+  IFS=$'\t' read -r record_name record_id <<< "$record"
+  if [[ "$record_name" == "$choice" ]]; then
+    agent_id="$record_id"
+    break
+  fi
+done
+
+[[ -n "$agent_id" ]] || exit 1
+[[ -x "$agent_launcher" ]] || {
+  printf 'Omarchy agent launcher not found or not executable: %s\n' "$agent_launcher" >&2
+  exit 1
+}
+
+cd -- "$chosen_dir"
+
+# Do not let a launcher check the network or mutate Mise state just because the
+# user opened this picker.
+export MISE_OFFLINE=1
+
+# The explicit system dispatcher is intentional: ~/.local/bin/omarchy-agent may
+# be a user wrapper that does not understand --agent.
+exec "$agent_launcher" --agent "$agent_id" --app-id="org.omarchy.$agent_id"

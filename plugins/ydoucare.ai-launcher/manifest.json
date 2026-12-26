@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.ai-launcher",
+  "name": "AI Launcher",
+  "version": "0.1.0",
+  "author": "ydoucare",
+  "description": "Choose a project folder, then launch an installed AI desktop app or CLI agent.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "AI Launcher",
+    "description": "Choose a project and launch an installed AI agent.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

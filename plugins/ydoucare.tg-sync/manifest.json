@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ydoucare.tg-sync",
+  "name": "Telegram Backup Sync",
+  "version": "1.0.0",
+  "author": "ydoucare",
+  "description": "Home-network auto-sync and manual click-to-backup toggle for Telegram",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Telegram Sync",
+    "description": "Auto-syncs on home Wi-Fi/Ethernet; manual click-to-backup when away",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}
